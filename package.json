@@ -1,6 +1,7 @@
 {
   "name": "pccf-worship-creatives-scheduler",
   "private": true,
+  "type": "module",
   "workspaces": [
     "frontend",
     "backend"
