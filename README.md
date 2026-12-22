@@ -50,12 +50,21 @@ npm run build --workspace frontend
 
 ## Deployment
 
-Deploy the frontend as a Vercel static project using `frontend/vercel.json`, and
-deploy the API as a Vercel Node function using `backend/vercel.json`. Configure
-the Supabase URL and anon key as environment variables in both deployments.
-Set `FRONTEND_ORIGIN` on the API to the deployed frontend origin, and set
-`VITE_API_BASE_URL` on the frontend to the API deployment URL when they use
-different domains.
+Deploy this repository as one Vercel project with the repository root as its
+Root Directory. The root `vercel.json` builds the frontend workspace into
+`frontend/dist`, routes `/api/*` to the Express app in `api/index.ts`, and
+serves the frontend as a single-page app for other paths. The frontend calls
+`/api` on the same origin, so no CORS or API-base-URL configuration is needed.
+
+Configure these environment variables in the Vercel project:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+
+Keep the service-role key server-side; do not add it to frontend variables.
 
 See `docs/product-description.md` for product details when available. That
 document was not present in this checkout, so this scaffold follows the issue

@@ -9,20 +9,6 @@ import { servicesRouter } from "./modules/services/routes.js";
 
 const app = express();
 app.use(express.json({ limit: "1mb" }));
-app.use((req, res, next) => {
-  const origin = req.header("origin");
-  if (origin && origin === process.env.FRONTEND_ORIGIN) {
-    res.setHeader("Access-Control-Allow-Origin", origin);
-    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Authorization,Content-Type");
-    res.setHeader("Vary", "Origin");
-  }
-  if (req.method === "OPTIONS") {
-    res.status(204).end();
-    return;
-  }
-  next();
-});
 
 app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
 app.use("/api", authenticate);
