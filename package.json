@@ -1,0 +1,8 @@
+{
+  "name": "pccf-worship-creatives-scheduler",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend"
+  ]
+}
