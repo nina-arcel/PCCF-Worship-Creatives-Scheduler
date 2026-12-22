@@ -18,8 +18,10 @@ email notifications, and schedule copying are intentionally out of scope.
 2. Set the Supabase project URL and anon key in both files. Never put a
    service-role key in frontend configuration. Set `SUPABASE_SERVICE_ROLE_KEY`
    only in the backend environment to let leaders invite members.
-3. Apply `supabase/migrations/20261222000000_initial_schema.sql` to the
-   Supabase project (for example, with the Supabase CLI).
+3. Apply the SQL migrations in `supabase/migrations/` to the Supabase project
+   in timestamp order (for example, with the Supabase CLI). The profile
+   backfill migration creates profiles for accounts that existed before the
+   initial schema was installed.
 4. Install dependencies from the repository root:
 
    ```sh

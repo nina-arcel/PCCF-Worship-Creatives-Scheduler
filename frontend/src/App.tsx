@@ -1,3 +1,4 @@
+import axios from "axios";
 import { FormEvent, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { api } from "./api";
@@ -24,6 +25,7 @@ export default function App() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [profileLoadAttempt, setProfileLoadAttempt] = useState(0);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
@@ -34,17 +36,36 @@ export default function App() {
     } = supabase.auth.onAuthStateChange((_event, currentSession) => {
       setSession(currentSession);
       setProfile(null);
+      setError("");
     });
     return () => subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
     if (!session) return;
+    let active = true;
+    setError("");
     api
       .get<Profile>("/me")
-      .then(({ data }) => setProfile(data))
-      .catch(() => setError("We couldn't load your account. Please try again."));
-  }, [session]);
+      .then(({ data }) => {
+        if (active) setProfile(data);
+      })
+      .catch((loadError: unknown) => {
+        if (!active) return;
+        if (axios.isAxiosError(loadError) && loadError.response?.status === 403) {
+          setError("Your sign-in worked, but your account profile is not set up. Ask a coordinator to check your account.");
+          return;
+        }
+        if (axios.isAxiosError(loadError) && loadError.response?.status === 401) {
+          setError("Your session could not be verified. Sign out and sign in again.");
+          return;
+        }
+        setError("We couldn't load your account. Check your connection and try again.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [session, profileLoadAttempt]);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,7 +106,19 @@ export default function App() {
   }
 
   if (!profile) {
-    return <main className="loading" role="status">{error || "Loading your account…"}</main>;
+    return (
+      <main className="loading">
+        {error ? (
+          <div className="account-load-error" role="alert">
+            <p>{error}</p>
+            <button className="retry-button" onClick={() => setProfileLoadAttempt((attempt) => attempt + 1)}>
+              Try again
+            </button>
+            <button className="text-button" onClick={signOut}>Sign out</button>
+          </div>
+        ) : <span role="status">Loading your account…</span>}
+      </main>
+    );
   }
 
   const pages = profile.access_role === "leader" ? leaderPages : memberPages;
