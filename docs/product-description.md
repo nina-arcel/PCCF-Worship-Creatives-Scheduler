@@ -166,7 +166,9 @@ Mixer: [Name]
 - **Team Availability:** the leader’s grid and list of missing responses.
 - **Schedule Builder:** positions by date, with warnings and unfilled slots.
 - **Month Calendar:** services, events and practice days.
-- **Members and Settings:** for leaders.
+- **Members:** for leaders to invite team members, manage their account roles and group labels, and maintain ministry positions.
+- **Settings:** for leaders.
+- **Invitation and password recovery:** invited members set a password from their email link; any member can request a password reset.
 
 ## Information the app keeps
 

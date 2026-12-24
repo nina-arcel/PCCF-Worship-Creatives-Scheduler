@@ -1,7 +1,9 @@
 import axios from "axios";
 import { FormEvent, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { ForgotPasswordPage, SetPasswordPage } from "./AccountPages";
 import { api } from "./api";
+import Members from "./Members";
 import { isSupabaseConfigured, supabase } from "./supabase";
 
 type Profile = {
@@ -16,6 +18,7 @@ const leaderPages = [
   "Team Availability",
   "Schedule Builder",
   "Month Calendar",
+  "Members",
 ];
 
 export default function App() {
@@ -67,6 +70,11 @@ export default function App() {
     };
   }, [session, profileLoadAttempt]);
 
+  const path = window.location.pathname.replace(/\/+$/, "") || "/";
+  if (path === "/set-password") return <SetPasswordPage />;
+  if (path === "/reset-password") return <SetPasswordPage recovery />;
+  if (path === "/forgot-password") return <ForgotPasswordPage />;
+
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -99,6 +107,7 @@ export default function App() {
             <input id="password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
             {error && <p className="error" role="alert">{error}</p>}
             <button type="submit" disabled={!isSupabaseConfigured}>Sign in</button>
+            <a className="auth-link" href="/forgot-password">Forgot password?</a>
           </form>
         </section>
       </main>
@@ -142,14 +151,20 @@ export default function App() {
           ))}
           {profile.is_coordinator && <p className="coordinator-tag">Month coordinator</p>}
         </nav>
-        <main className="content">
-          <p className="eyebrow">{profile.access_role === "leader" ? "LEADER SPACE" : "MEMBER SPACE"}</p>
-          <h1>{page}</h1>
-          <section className="empty-state">
-            <div className="empty-icon" aria-hidden="true">✦</div>
-            <h2>{page} is coming soon</h2>
-            <p>This space is ready for your team. Scheduling tools will appear here as they become available.</p>
-          </section>
+        <main className={page === "Members" ? "content content-wide" : "content"}>
+          {page === "Members" && profile.access_role === "leader" ? (
+            <Members currentUserId={session.user.id} />
+          ) : (
+            <>
+              <p className="eyebrow">{profile.access_role === "leader" ? "LEADER SPACE" : "MEMBER SPACE"}</p>
+              <h1>{page}</h1>
+              <section className="empty-state">
+                <div className="empty-icon" aria-hidden="true">✦</div>
+                <h2>{page} is coming soon</h2>
+                <p>This space is ready for your team. Scheduling tools will appear here as they become available.</p>
+              </section>
+            </>
+          )}
         </main>
       </div>
     </div>
