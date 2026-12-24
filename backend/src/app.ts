@@ -33,14 +33,15 @@ const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => 
       : typeof error === "object" && error !== null && "code" in error
         ? error.code === "PGRST116" ? 404 : 400
         : 500;
-  const message = status >= 500
-    ? "Service unavailable"
-    : typeof error === "object" && error !== null &&
-        "publicMessage" in error && typeof error.publicMessage === "string"
+  const message =
+    typeof error === "object" && error !== null &&
+      "publicMessage" in error && typeof error.publicMessage === "string"
       ? error.publicMessage
-      : status === 403
-        ? "Request denied"
-        : "Request could not be completed";
+      : status >= 500
+        ? "Service unavailable"
+        : status === 403
+          ? "Request denied"
+          : "Request could not be completed";
   res.status(status).json({ error: message });
 };
 app.use(errorHandler);

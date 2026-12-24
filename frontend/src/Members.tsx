@@ -248,7 +248,7 @@ export default function Members({ currentUserId }: Props) {
   const [groupFilter, setGroupFilter] = useState("all");
   const [resendingId, setResendingId] = useState("");
 
-  async function loadData() {
+  async function loadData(showError = true) {
     setLoading(true);
     setLoadError("");
     try {
@@ -258,8 +258,10 @@ export default function Members({ currentUserId }: Props) {
       ]);
       setMembers(memberResponse.data);
       setPositions(positionResponse.data);
+      return true;
     } catch (error) {
-      setLoadError(apiError(error));
+      if (showError) setLoadError(apiError(error));
+      return false;
     } finally {
       setLoading(false);
     }
@@ -300,10 +302,16 @@ export default function Members({ currentUserId }: Props) {
   }, [members, search, ministryFilter, positionFilter, groupFilter]);
 
   async function invite(values: MemberFormValues) {
-    await api.post("/members", values);
-    setSuccess(`Invitation sent to ${values.email}.`);
+    const { data } = await api.post<{ invitation_sent: boolean }>("/members", values);
     setInviteOpen(false);
-    await loadData();
+    const refreshed = await loadData(false);
+    setSuccess(data.invitation_sent
+      ? refreshed
+        ? `Invitation sent to ${values.email}.`
+        : `Invitation sent to ${values.email}, but the member list could not refresh. Reload the page to see the new member.`
+      : refreshed
+        ? `The previous invitation to ${values.email} is still valid. Member details have been saved.`
+        : `Member details were saved for ${values.email}, but the member list could not refresh. Reload the page to see the member.`);
   }
 
   async function updateMember(member: Member, values: MemberFormValues) {
