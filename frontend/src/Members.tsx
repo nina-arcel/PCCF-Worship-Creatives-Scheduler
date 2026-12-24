@@ -176,38 +176,40 @@ function MemberForm({
           </select>
         )}
       </fieldset>
-      <fieldset className="position-fieldset">
-        <legend>Positions and levels</legend>
-        {Object.entries(ministries).map(([ministryId, ministry]) => (
-          <div className="position-group" key={ministryId}>
-            <h3>{ministry.name}</h3>
-            {ministry.items.map((position) => (
-              <div className="position-choice" key={position.id}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(selected[position.id])}
-                    onChange={(event) => togglePosition(position.id, event.target.checked)}
-                  />
-                  {position.name}
-                </label>
-                {selected[position.id] && (
-                  <select
-                    aria-label={`${position.name} level`}
-                    value={selected[position.id]}
-                    onChange={(event) => setSelected((current) => ({
-                      ...current,
-                      [position.id]: event.target.value as PositionLevel,
-                    }))}
-                  >
-                    {levels.map((level) => <option key={level} value={level}>{level[0].toUpperCase() + level.slice(1)}</option>)}
-                  </select>
-                )}
-              </div>
-            ))}
-          </div>
-        ))}
-      </fieldset>
+      {initialMember && (
+        <fieldset className="position-fieldset">
+          <legend>Positions and levels</legend>
+          {Object.entries(ministries).map(([ministryId, ministry]) => (
+            <div className="position-group" key={ministryId}>
+              <h3>{ministry.name}</h3>
+              {ministry.items.map((position) => (
+                <div className="position-choice" key={position.id}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(selected[position.id])}
+                      onChange={(event) => togglePosition(position.id, event.target.checked)}
+                    />
+                    {position.name}
+                  </label>
+                  {selected[position.id] && (
+                    <select
+                      aria-label={`${position.name} level`}
+                      value={selected[position.id]}
+                      onChange={(event) => setSelected((current) => ({
+                        ...current,
+                        [position.id]: event.target.value as PositionLevel,
+                      }))}
+                    >
+                      {levels.map((level) => <option key={level} value={level}>{level[0].toUpperCase() + level.slice(1)}</option>)}
+                    </select>
+                  )}
+                </div>
+              ))}
+            </div>
+          ))}
+        </fieldset>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="member-form-actions">
         <button type="submit" disabled={saving}>{saving ? "Saving…" : initialMember ? "Save changes" : "Send invitation"}</button>
@@ -246,7 +248,7 @@ export default function Members({ currentUserId }: Props) {
   const [groupFilter, setGroupFilter] = useState("all");
   const [resendingId, setResendingId] = useState("");
 
-  async function loadData() {
+  async function loadData(showError = true) {
     setLoading(true);
     setLoadError("");
     try {
@@ -256,8 +258,10 @@ export default function Members({ currentUserId }: Props) {
       ]);
       setMembers(memberResponse.data);
       setPositions(positionResponse.data);
+      return true;
     } catch (error) {
-      setLoadError(apiError(error));
+      if (showError) setLoadError(apiError(error));
+      return false;
     } finally {
       setLoading(false);
     }
@@ -298,10 +302,16 @@ export default function Members({ currentUserId }: Props) {
   }, [members, search, ministryFilter, positionFilter, groupFilter]);
 
   async function invite(values: MemberFormValues) {
-    await api.post("/members", values);
-    setSuccess(`Invitation sent to ${values.email}.`);
+    const { data } = await api.post<{ invitation_sent: boolean }>("/members", values);
     setInviteOpen(false);
-    await loadData();
+    const refreshed = await loadData(false);
+    setSuccess(data.invitation_sent
+      ? refreshed
+        ? `Invitation sent to ${values.email}.`
+        : `Invitation sent to ${values.email}, but the member list could not refresh. Reload the page to see the new member.`
+      : refreshed
+        ? `The previous invitation to ${values.email} is still valid. Member details have been saved.`
+        : `Member details were saved for ${values.email}, but the member list could not refresh. Reload the page to see the member.`);
   }
 
   async function updateMember(member: Member, values: MemberFormValues) {

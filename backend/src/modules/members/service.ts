@@ -18,8 +18,8 @@ const memberSelection =
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-function memberError(message: string, status: number) {
-  return Object.assign(new Error(message), { status, publicMessage: message });
+function memberError(message: string, status: number, cause?: unknown) {
+  return Object.assign(new Error(message, { cause }), { status, publicMessage: message });
 }
 
 function validateRole(value: unknown): AccessRole {
@@ -160,11 +160,24 @@ export function createMembersService(dependencies: MembersDependencies) {
 
       const { data: existingProfile, error: lookupError } = await req.db
         .from("profiles")
-        .select("id")
+        .select("id, has_signed_in")
         .eq("email", email)
         .maybeSingle();
       if (lookupError) throw lookupError;
       if (existingProfile) {
+        if (!existingProfile.has_signed_in) {
+          let profile: unknown;
+          try {
+            profile = await updateMemberDetails(req, existingProfile.id, fields, positions);
+          } catch (error) {
+            throw memberError(
+              "The invitation was already sent, but saving member details failed. Try again to finish setup.",
+              502,
+              error,
+            );
+          }
+          return { profile, invitation_sent: false };
+        }
         throw memberError("An account with this email already exists", 409);
       }
 
@@ -184,7 +197,16 @@ export function createMembersService(dependencies: MembersDependencies) {
       }
       if (!invited.user) throw new Error("The invitation did not create a user");
 
-      return updateMemberDetails(req, invited.user.id, fields, positions);
+      try {
+        const profile = await updateMemberDetails(req, invited.user.id, fields, positions);
+        return { profile, invitation_sent: true };
+      } catch (error) {
+        throw memberError(
+          "The invitation email was sent, but saving member details failed. Submit this email again to finish setup without sending another invite.",
+          502,
+          error,
+        );
+      }
     },
 
     async update(req: Request) {

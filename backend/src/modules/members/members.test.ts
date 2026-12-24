@@ -122,7 +122,8 @@ test("a leader can invite a member and store their role, group, and position lev
   process.env.SUPABASE_URL = "https://project.example";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-key";
   try {
-    await service.create(makeRequest(validInvite, { db }));
+    const result = await service.create(makeRequest(validInvite, { db }));
+    assert.equal((result as { invitation_sent: boolean }).invitation_sent, true);
   } finally {
     if (previousUrl === undefined) delete process.env.SUPABASE_URL;
     else process.env.SUPABASE_URL = previousUrl;
@@ -139,7 +140,7 @@ test("a leader can invite a member and store their role, group, and position lev
 });
 
 test("an existing profile email is rejected as a duplicate", async () => {
-  const { db } = createInviteDb({ id: "existing-member" });
+  const { db } = createInviteDb({ id: "existing-member", has_signed_in: true });
   const service = createMembersService({
     createAdminClient: () => { throw new Error("Should not invite an existing email"); },
     createPublicClient: () => ({} as SupabaseClient),
@@ -148,6 +149,58 @@ test("an existing profile email is rejected as a duplicate", async () => {
   const error = await serviceError(service.create(makeRequest(validInvite, { db })));
   assert.equal(error.status, 409);
   assert.match(error.message, /already exists/i);
+});
+
+test("a failed post-invite save can be retried without sending a duplicate invite", async () => {
+  const { db, calls } = createInviteDb({ id: userId, has_signed_in: false });
+  const service = createMembersService({
+    createAdminClient: () => { throw new Error("The existing invitation must not be sent again"); },
+    createPublicClient: () => ({} as SupabaseClient),
+    appUrl: () => "https://scheduler.example",
+  });
+
+  const result = await service.create(makeRequest(validInvite, { db })) as {
+    invitation_sent: boolean;
+  };
+
+  assert.equal(result.invitation_sent, false);
+  assert.equal(calls.rpc?.name, "update_member_details");
+});
+
+test("a post-invite database failure explains the email was already sent", async () => {
+  const { db: inviteDb } = createInviteDb();
+  const db = {
+    ...inviteDb,
+    rpc: () => Promise.resolve({
+    data: null,
+    error: { message: "Database temporarily unavailable", code: "08006" },
+    }),
+  };
+  const service = createMembersService({
+    createAdminClient: () => ({
+      auth: { admin: { inviteUserByEmail: async () => ({
+        data: { user: { id: userId } },
+        error: null,
+      }) } },
+    } as unknown as SupabaseClient),
+    createPublicClient: () => ({} as SupabaseClient),
+    appUrl: () => "https://scheduler.example",
+  });
+  const previousUrl = process.env.SUPABASE_URL;
+  const previousKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.SUPABASE_URL = "https://project.example";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-key";
+  try {
+    const error = await serviceError(service.create(makeRequest(validInvite, { db })));
+    assert.equal(error.status, 502);
+    assert.match(error.message, /invitation email was sent/i);
+    assert.match(error.message, /submit this email again/i);
+  } finally {
+    if (previousUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = previousUrl;
+    if (previousKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = previousKey;
+  }
 });
 
 test("a leader can resend an invite only to a member who has not signed in", async () => {
