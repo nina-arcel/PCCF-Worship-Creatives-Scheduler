@@ -14,11 +14,11 @@ type Profile = {
 
 const memberPages = ["My Schedule", "My Availability"];
 const leaderPages = [
+  "Members",
   ...memberPages,
   "Team Availability",
   "Schedule Builder",
   "Month Calendar",
-  "Members",
 ];
 
 export default function App() {

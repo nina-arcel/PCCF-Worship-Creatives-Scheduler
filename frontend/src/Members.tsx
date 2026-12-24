@@ -176,38 +176,40 @@ function MemberForm({
           </select>
         )}
       </fieldset>
-      <fieldset className="position-fieldset">
-        <legend>Positions and levels</legend>
-        {Object.entries(ministries).map(([ministryId, ministry]) => (
-          <div className="position-group" key={ministryId}>
-            <h3>{ministry.name}</h3>
-            {ministry.items.map((position) => (
-              <div className="position-choice" key={position.id}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(selected[position.id])}
-                    onChange={(event) => togglePosition(position.id, event.target.checked)}
-                  />
-                  {position.name}
-                </label>
-                {selected[position.id] && (
-                  <select
-                    aria-label={`${position.name} level`}
-                    value={selected[position.id]}
-                    onChange={(event) => setSelected((current) => ({
-                      ...current,
-                      [position.id]: event.target.value as PositionLevel,
-                    }))}
-                  >
-                    {levels.map((level) => <option key={level} value={level}>{level[0].toUpperCase() + level.slice(1)}</option>)}
-                  </select>
-                )}
-              </div>
-            ))}
-          </div>
-        ))}
-      </fieldset>
+      {initialMember && (
+        <fieldset className="position-fieldset">
+          <legend>Positions and levels</legend>
+          {Object.entries(ministries).map(([ministryId, ministry]) => (
+            <div className="position-group" key={ministryId}>
+              <h3>{ministry.name}</h3>
+              {ministry.items.map((position) => (
+                <div className="position-choice" key={position.id}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(selected[position.id])}
+                      onChange={(event) => togglePosition(position.id, event.target.checked)}
+                    />
+                    {position.name}
+                  </label>
+                  {selected[position.id] && (
+                    <select
+                      aria-label={`${position.name} level`}
+                      value={selected[position.id]}
+                      onChange={(event) => setSelected((current) => ({
+                        ...current,
+                        [position.id]: event.target.value as PositionLevel,
+                      }))}
+                    >
+                      {levels.map((level) => <option key={level} value={level}>{level[0].toUpperCase() + level.slice(1)}</option>)}
+                    </select>
+                  )}
+                </div>
+              ))}
+            </div>
+          ))}
+        </fieldset>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="member-form-actions">
         <button type="submit" disabled={saving}>{saving ? "Saving…" : initialMember ? "Save changes" : "Send invitation"}</button>
