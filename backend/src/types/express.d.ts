@@ -9,7 +9,6 @@ declare global {
         email: string | undefined;
         full_name: string;
         access_role: "member" | "leader";
-        is_coordinator: boolean;
       };
     }
   }

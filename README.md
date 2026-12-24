@@ -1,10 +1,26 @@
 # PCCF Worship & Creatives Scheduler
 
-A mobile-first scheduling app for PCCF worship and creatives teams. The first
-slice includes sign-in, role-aware navigation and API access, member and
-position management endpoints, month/service/event management, and database
-security policies. Availability forms, assignment logic, replacement requests,
-email notifications, and schedule copying are intentionally out of scope.
+A mobile-first scheduling app for PCCF worship and creatives teams. Leaders open
+a month, publish its dates, collect availability, set practice days, assign
+roles and publish the schedule. Members answer, confirm, and hand over slots
+they can no longer serve. Email notifications are not built yet.
+
+## Monthly workflow
+
+1. **Month Calendar:** a leader opens the month (Sundays and Wednesdays are
+   added), adds events and AM/PM services, and selects **Publish dates to
+   members**. Members then see dates and practice times, but no assignments.
+2. **My Availability / Team Availability:** members answer; leaders see the grid
+   and can answer for someone.
+3. **Month Calendar:** leaders set practice days from the attendance counts. A
+   practice weekend covers that Sunday and the following Wednesday.
+4. **Schedule Builder:** leaders assign roles, then any leader publishes.
+5. **My Schedule:** members confirm, or mark Not available to open the slot for a
+   replacement. Leaders, and the Program Coordinator assigned to a service, can
+   copy its schedule as text.
+
+Closed months stay visible to leaders only. Role-combination rules and positions
+are edited in **Settings**.
 
 ## Requirements
 
@@ -38,9 +54,8 @@ email notifications, and schedule copying are intentionally out of scope.
    The Vite development server proxies `/api` to `http://localhost:3001`.
 
 6. Configure Supabase Auth URLs as described under [Supabase Auth settings](#supabase-auth-settings).
-   New users receive the `member` role; configure initial leaders and the
-   coordinator by updating their profiles through a trusted Supabase admin
-   workflow. Leaders can then invite and manage the rest of the team from the
+   New users receive the `member` role; configure initial leaders by
+   updating their profiles through a trusted Supabase admin workflow. Leaders can then invite and manage the rest of the team from the
    Members screen.
 
 ### Supabase Auth settings
@@ -88,4 +103,6 @@ Configure these environment variables in the Vercel project:
 
 Keep the service-role key server-side; do not add it to frontend variables.
 Apply all SQL migrations in timestamp order before deploying application code
-that depends on them.
+that depends on them. The exception is `20261224010000_scheduling_workflows.sql`:
+it removes a column the previous version reads at sign-in, so on a live site
+deploy the new code first and run it straight after.

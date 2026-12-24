@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { createClient } from "@supabase/supabase-js";
-import { hasRole, isCoordinator } from "../authz.js";
+import { hasRole } from "../authz.js";
 
 export async function authenticate(req: Request, res: Response, next: NextFunction) {
   const token = req.header("authorization")?.replace(/^Bearer\s+/i, "");
@@ -28,7 +28,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     });
     const { data: profile, error: profileError } = await db
       .from("profiles")
-      .select("full_name, access_role, is_coordinator")
+      .select("full_name, access_role")
       .eq("id", user.id)
       .single();
 
@@ -43,7 +43,6 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       email: user.email,
       full_name: profile.full_name,
       access_role: profile.access_role,
-      is_coordinator: Boolean(profile.is_coordinator),
     };
     next();
   } catch (error) {
@@ -54,14 +53,6 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
 export function requireLeader(req: Request, res: Response, next: NextFunction) {
   if (!hasRole(req.user, "leader")) {
     res.status(403).json({ error: "Leader access required" });
-    return;
-  }
-  next();
-}
-
-export function requireCoordinator(req: Request, res: Response, next: NextFunction) {
-  if (!isCoordinator(req.user)) {
-    res.status(403).json({ error: "Coordinator access required" });
     return;
   }
   next();

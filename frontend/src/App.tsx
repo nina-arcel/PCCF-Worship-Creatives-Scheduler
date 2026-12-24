@@ -4,21 +4,28 @@ import type { Session } from "@supabase/supabase-js";
 import { ForgotPasswordPage, SetPasswordPage } from "./AccountPages";
 import { api } from "./api";
 import Members from "./Members";
+import MonthCalendar from "./MonthCalendar";
+import MyAvailability from "./MyAvailability";
+import MySchedule from "./MySchedule";
+import ScheduleBuilder from "./ScheduleBuilder";
+import Settings from "./Settings";
+import TeamAvailability from "./TeamAvailability";
 import { isSupabaseConfigured, supabase } from "./supabase";
 
 type Profile = {
   full_name: string;
   access_role: "member" | "leader";
-  is_coordinator: boolean;
 };
 
-const memberPages = ["My Schedule", "My Availability"];
+const memberPages = ["My Schedule", "My Availability", "Month Calendar"];
 const leaderPages = [
   "Members",
-  ...memberPages,
+  "My Schedule",
+  "My Availability",
   "Team Availability",
   "Schedule Builder",
   "Month Calendar",
+  "Settings",
 ];
 
 export default function App() {
@@ -38,14 +45,18 @@ export default function App() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, currentSession) => {
       setSession(currentSession);
-      setProfile(null);
       setError("");
     });
     return () => subscription.unsubscribe();
   }, []);
 
+  // Supabase reports the same session again when a tab regains focus, so only a
+  // different person resets the app. Otherwise unsaved answers would be lost.
+  const userId = session?.user.id;
   useEffect(() => {
-    if (!session) return;
+    setProfile(null);
+    setPage("My Schedule");
+    if (!userId) return;
     let active = true;
     setError("");
     api
@@ -56,7 +67,7 @@ export default function App() {
       .catch((loadError: unknown) => {
         if (!active) return;
         if (axios.isAxiosError(loadError) && loadError.response?.status === 403) {
-          setError("Your sign-in worked, but your account profile is not set up. Ask a coordinator to check your account.");
+          setError("Your sign-in worked, but your account profile is not set up. Ask a leader to check your account.");
           return;
         }
         if (axios.isAxiosError(loadError) && loadError.response?.status === 401) {
@@ -68,7 +79,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [session, profileLoadAttempt]);
+  }, [userId, profileLoadAttempt]);
 
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
   if (path === "/set-password") return <SetPasswordPage />;
@@ -130,7 +141,8 @@ export default function App() {
     );
   }
 
-  const pages = profile.access_role === "leader" ? leaderPages : memberPages;
+  const isLeader = profile.access_role === "leader";
+  const pages = isLeader ? leaderPages : memberPages;
 
   return (
     <div className="app-shell">
@@ -149,22 +161,15 @@ export default function App() {
               {name}
             </button>
           ))}
-          {profile.is_coordinator && <p className="coordinator-tag">Month coordinator</p>}
         </nav>
-        <main className={page === "Members" ? "content content-wide" : "content"}>
-          {page === "Members" && profile.access_role === "leader" ? (
-            <Members currentUserId={session.user.id} />
-          ) : (
-            <>
-              <p className="eyebrow">{profile.access_role === "leader" ? "LEADER SPACE" : "MEMBER SPACE"}</p>
-              <h1>{page}</h1>
-              <section className="empty-state">
-                <div className="empty-icon" aria-hidden="true">✦</div>
-                <h2>{page} is coming soon</h2>
-                <p>This space is ready for your team. Scheduling tools will appear here as they become available.</p>
-              </section>
-            </>
-          )}
+        <main className={page === "Members" || page === "Team Availability" ? "content content-wide" : "content"}>
+          {page === "My Schedule" && <MySchedule userId={session.user.id} isLeader={isLeader} />}
+          {page === "My Availability" && <MyAvailability />}
+          {page === "Month Calendar" && <MonthCalendar isLeader={isLeader} />}
+          {isLeader && page === "Members" && <Members currentUserId={session.user.id} />}
+          {isLeader && page === "Team Availability" && <TeamAvailability />}
+          {isLeader && page === "Schedule Builder" && <ScheduleBuilder />}
+          {isLeader && page === "Settings" && <Settings />}
         </main>
       </div>
     </div>

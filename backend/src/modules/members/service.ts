@@ -13,7 +13,7 @@ type MembersDependencies = {
 };
 
 const memberSelection =
-  "id, full_name, email, access_role, is_coordinator, group_label, has_signed_in, member_positions(position_id, level, positions(id, name, ministries(id, name)))";
+  "id, full_name, email, access_role, group_label, has_signed_in, member_positions(position_id, level, positions(id, name, ministries(id, name)))";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -218,13 +218,10 @@ export function createMembersService(dependencies: MembersDependencies) {
 
       const { data: current, error: lookupError } = await req.db
         .from("profiles")
-        .select("id, access_role, is_coordinator")
+        .select("id, access_role")
         .eq("id", req.params.id)
         .single();
       if (lookupError) throw lookupError;
-      if (current.is_coordinator && fields.access_role !== "leader") {
-        throw memberError("The coordinator must remain a leader", 403);
-      }
       if (req.user.id === req.params.id && fields.access_role !== current.access_role) {
         throw memberError("You cannot change your own access role", 403);
       }
