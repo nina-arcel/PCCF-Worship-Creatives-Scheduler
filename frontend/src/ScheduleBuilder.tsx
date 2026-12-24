@@ -256,7 +256,7 @@ function BuilderMonth({ month, onMonthChanged }: { month: Month; onMonthChanged:
         {data.services.map((item) => (
           <button type="button" key={item.id} aria-pressed={item.id === service?.id} onClick={() => setServiceId(item.id)}>
             <strong>{formatDate(item.date)}{item.session && ` ${item.session}`}</strong>
-            <span>{item.kind === "event" ? item.name : "Service"}</span>
+            <span>{item.name}</span>
             <span>{filled(item.id)}/{data.positions.length} filled{item.issues.length > 0 && ` · ${item.issues.length} ⚠`}</span>
           </button>
         ))}

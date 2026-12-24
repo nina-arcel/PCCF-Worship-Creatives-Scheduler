@@ -141,6 +141,10 @@ export function toLocalInput(moment: string | null) {
 }
 export const fromLocalInput = (value: string) => (value ? new Date(value).toISOString() : null);
 
+/** What a regular service is called unless a leader renames it. */
+export const defaultServiceName = (date: string) =>
+  date && weekday(date) === 3 ? "Prayer Meeting" : "Worship Service";
+
 export const serviceTitle = ({ name, session }: { name: string; session: string | null }) =>
   session ? `${name} (${session})` : name;
 

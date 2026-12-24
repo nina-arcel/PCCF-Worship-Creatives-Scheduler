@@ -148,7 +148,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .row.spread { justify-content: space-between; }
 .row button[type="submit"], .inline-form button[type="submit"] { margin-top: 0; padding: 11px 16px; }
 .stack { display: grid; gap: 8px; margin-top: 10px; }
-.stack label, .member-form label { display: grid; gap: 6px; }
+.stack label, .member-form > label { display: grid; gap: 6px; }
 .danger { color: #a33b31; }
 .confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
 .month-picker { display: flex; align-items: center; gap: 8px; margin: 0; }
@@ -216,8 +216,8 @@ button:disabled { cursor: not-allowed; opacity: .55; }
   .panel { padding: 14px; }
   .grid-table { font-size: 13px; }
   .screen .members-table-wrap { display: block; }
-  .calendar-day { min-height: 56px; padding: 3px; }
-  .tag { padding: 2px 3px; font-size: 9px; }
+  .calendar-day { min-height: 56px; padding: 3px 1px; }
+  .tag { padding: 2px 1px; font-size: 9px; text-align: center; overflow-wrap: anywhere; white-space: normal; }
   .choice { width: 100%; }
   .choice button { flex: 1 1 auto; }
 }

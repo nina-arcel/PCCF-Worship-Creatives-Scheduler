@@ -7,8 +7,8 @@ they can no longer serve. Email notifications are not built yet.
 
 ## Monthly workflow
 
-1. **Month Calendar:** a leader opens the month (Sundays and Wednesdays are
-   added), adds events and AM/PM services, and selects **Publish dates to
+1. **Month Calendar:** a leader opens the month (Sunday Worship Services and
+   Wednesday Prayer Meetings are added), adds events and AM/PM services, and selects **Publish dates to
    members**. Members then see dates and practice times, but no assignments.
 2. **My Availability / Team Availability:** members answer; leaders see the grid
    and can answer for someone.
