@@ -22,7 +22,7 @@ type Builder = {
   requests: SlotRequest[];
 };
 type Candidate = Check & {
-  member_id: string; full_name: string; level: string; times_serving: number; other_roles: string[];
+  member_id: string; full_name: string; times_serving: number; other_roles: string[];
   group: "available" | "available_serving" | "no_response" | "not_available";
 };
 
@@ -84,7 +84,7 @@ function CandidatePanel({ service, position, replacing, onDone, onClose }: {
                           ? [...current, candidate.member_id]
                           : current.filter((id) => id !== candidate.member_id))} />
                       <span>
-                        {candidate.full_name}{candidate.level !== "regular" && ` (${candidate.level})`}
+                        {candidate.full_name}
                         <span className="muted"> · serving {candidate.times_serving}× this month{candidate.other_roles.length > 0 && ` · ${candidate.other_roles.join(", ")} here`}</span>
                         {candidate.messages.map((message) => <span key={message} className={blocked ? "error" : "warning"}>{message}</span>)}
                       </span>

@@ -90,7 +90,6 @@ button[type="submit"]:disabled { cursor: not-allowed; opacity: .55; }
 .position-choice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
 .position-choice label { display: flex; align-items: center; gap: 9px; margin: 0; font-weight: 450; }
 .position-choice input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: #1f6146; }
-.position-choice select { min-width: 125px; padding: 7px 9px; border: 1px solid #dce3dc; border-radius: 8px; }
 .member-form-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
 .member-cards { display: none; }
 .member-card { display: grid; gap: 12px; padding: 16px; border: 1px solid #e5e9e3; border-radius: 13px; background: #fff; }

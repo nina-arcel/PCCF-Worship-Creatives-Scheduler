@@ -19,13 +19,13 @@ function schedule(assignments: Assignment[], overrides: Partial<Schedule> = {}):
       position("PC", "tech", "program_coordinator"), position("Lights", "tech"),
     ],
     members: ["ana", "ben", "cai", "dee"].map((id) => ({
-      id, full_name: id, group_label: null, positions: [{ position_id: "Drums", level: "regular" as const }],
+      id, full_name: id, group_label: null, position_ids: ["Drums"],
     })),
     availability: [],
     assignments,
     rules: {
       instrument_mixer: "allow", singer_message_coordinator: "allow", other_two_roles: "warn",
-      two_instruments: "block", two_singing_parts: "block", trainee_alone: "warn",
+      two_instruments: "block", two_singing_parts: "block",
     },
     ...overrides,
   };
@@ -58,19 +58,6 @@ test("leaders can change a rule", () => {
   assert.equal(checkAssignment(base, "s1", "Bass", "ana").action, "allow");
 });
 
-test("a trainee warns until someone experienced is in the section", () => {
-  const members: Schedule["members"] = [
-    { id: "ana", full_name: "ana", group_label: null, positions: [{ position_id: "Drums", level: "trainee" }] },
-    { id: "ben", full_name: "ben", group_label: null, positions: [{ position_id: "Bass", level: "regular" }] },
-  ];
-  const alone = schedule([assigned("ana", "Drums")], { members });
-  assert.deepEqual(serviceIssues(alone, "s1"), ["band has a trainee with no experienced member"]);
-  const check = checkAssignment(schedule([], { members }), "s1", "Drums", "ana");
-  assert.equal(check.action, "warn");
-  assert.equal(check.needs_reason, false);
-  assert.deepEqual(serviceIssues(schedule([assigned("ana", "Drums"), assigned("ben", "Bass")], { members }), "s1"), []);
-});
-
 test("candidates are ordered free, already serving, no response, not available", () => {
   const list = listCandidates(schedule([assigned("ana", "Mixer")], {
     availability: [
@@ -81,5 +68,15 @@ test("candidates are ordered free, already serving, no response, not available",
   }), "s1", "Drums");
   assert.deepEqual(list.map(({ member_id: id, group }) => [id, group]), [
     ["dee", "available"], ["ana", "available_serving"], ["cai", "no_response"], ["ben", "not_available"],
+  ]);
+});
+
+test("issues list open slots, unavailable members and double roles", () => {
+  const issues = serviceIssues(schedule(
+    [assigned("ana", "Drums"), assigned("ana", "Lights"), assigned("ben", "Bass", "needs_replacement"), assigned("cai", "Lead")],
+    { availability: [{ member_id: "cai", service_id: "s1", status: "not_available", note: null }] },
+  ), "s1");
+  assert.deepEqual(issues, [
+    "Bass needs a replacement for ben", "ana has two roles: Drums and Lights", "cai is marked Not available",
   ]);
 });
