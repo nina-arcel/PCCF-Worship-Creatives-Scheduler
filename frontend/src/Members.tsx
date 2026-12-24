@@ -1,6 +1,6 @@
-import axios from "axios";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
+import { apiError } from "./lib";
 
 type Role = "member" | "leader";
 type GroupLabel = "youth_band" | "jam";
@@ -28,7 +28,6 @@ type Member = {
   full_name: string;
   email: string;
   access_role: Role;
-  is_coordinator: boolean;
   group_label: GroupLabel | null;
   has_signed_in: boolean;
   member_positions: MemberPosition[];
@@ -50,13 +49,6 @@ const groupLabels: { value: GroupLabel | ""; label: string }[] = [
   { value: "youth_band", label: "Youth Band" },
   { value: "jam", label: "JAM" },
 ];
-
-function apiError(error: unknown) {
-  if (axios.isAxiosError<{ error?: string }>(error)) {
-    return error.response?.data?.error || "The request could not be completed. Try again.";
-  }
-  return "The request could not be completed. Try again.";
-}
 
 function memberPositions(member: Member) {
   return member.member_positions
@@ -100,7 +92,6 @@ function MemberForm({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const coordinatorRoleLocked = Boolean(initialMember?.is_coordinator);
   const ownRoleLocked = Boolean(initialMember && initialMember.id === currentUserId);
   const ministries = useMemo(() => groupByMinistry(positions), [positions]);
 
@@ -162,11 +153,9 @@ function MemberForm({
       </select>
       <fieldset className="role-fieldset">
         <legend>Access role</legend>
-        {(coordinatorRoleLocked || ownRoleLocked) ? (
+        {ownRoleLocked ? (
           <>
-            <p>{coordinatorRoleLocked
-              ? "The coordinator must remain a leader."
-              : "You cannot change your own access role."}</p>
+            <p>You cannot change your own access role.</p>
             <span className="role-pill">{initialMember?.access_role === "leader" ? "Leader" : "Member"}</span>
           </>
         ) : (
@@ -417,7 +406,6 @@ export default function Members({ currentUserId }: Props) {
                     </th>
                     <td>
                       <span className="role-pill">{member.access_role === "leader" ? "Leader" : "Member"}</span>
-                      {member.is_coordinator && <span className="coordinator-badge">Coordinator</span>}
                     </td>
                     <td>{groupLabels.find(({ value }) => value === member.group_label)?.label ?? "None"}</td>
                     <td><PositionsList member={member} /></td>
@@ -445,7 +433,6 @@ export default function Members({ currentUserId }: Props) {
                   <div>
                     <h2>{member.full_name}</h2>
                   </div>
-                  {member.is_coordinator && <span className="coordinator-badge">Coordinator</span>}
                 </div>
                 {!member.has_signed_in && <p className="invite-status">Invitation pending</p>}
                 <dl>

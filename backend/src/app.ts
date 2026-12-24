@@ -1,10 +1,14 @@
 import express, { type ErrorRequestHandler } from "express";
 import { authenticate } from "./middleware/authenticate.js";
+import { assignmentsRouter, requestsRouter } from "./modules/assignments/routes.js";
+import { availabilityRouter } from "./modules/availability/routes.js";
 import { eventsRouter } from "./modules/events/routes.js";
 import { memberPositionsRouter } from "./modules/member-positions/routes.js";
 import { membersRouter } from "./modules/members/routes.js";
 import { monthsRouter } from "./modules/months/routes.js";
 import { positionsRouter } from "./modules/positions/routes.js";
+import { rulesRouter } from "./modules/rules/routes.js";
+import { scheduleRouter } from "./modules/schedule/routes.js";
 import { servicesRouter } from "./modules/services/routes.js";
 
 const app = express();
@@ -19,9 +23,28 @@ app.use("/api/member-positions", memberPositionsRouter);
 app.use("/api/months", monthsRouter);
 app.use("/api/services", servicesRouter);
 app.use("/api/events", eventsRouter);
+app.use("/api/availability", availabilityRouter);
+app.use("/api/assignments", assignmentsRouter);
+app.use("/api/requests", requestsRouter);
+app.use("/api/schedule", scheduleRouter);
+app.use("/api/rules", rulesRouter);
 app.use((_req, res) => res.status(404).json({ error: "Not found" }));
 
+// Database errors people can act on. P0001 messages come from our own SQL functions.
+function databaseMessage(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null || !("code" in error)) return undefined;
+  if (error.code === "P0001" && "message" in error) return String(error.message);
+  if (error.code === "23505") return "That already exists";
+  if (error.code === "23503") return "This is still in use, so it can't be removed";
+  return undefined;
+}
+
 const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  const conflict = databaseMessage(error);
+  if (conflict) {
+    res.status(409).json({ error: conflict });
+    return;
+  }
   console.error("API request failed", error);
   const status =
     typeof error === "object" && error !== null && "status" in error &&

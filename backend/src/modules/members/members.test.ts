@@ -27,7 +27,6 @@ function makeRequest(
       email: "leader@example.com",
       full_name: "Team Leader",
       access_role: "leader" as const,
-      is_coordinator: false,
     },
     db: options.db as unknown as SupabaseClient,
   } as Request;
@@ -78,7 +77,6 @@ test("members cannot list, invite, read, or edit through the members endpoints",
       email: "member@example.com",
       full_name: "Member",
       access_role: "member",
-      is_coordinator: false,
     };
     req.db = {} as SupabaseClient;
     next();
@@ -246,33 +244,6 @@ test("a leader can resend an invite only to a member who has not signed in", asy
   });
 });
 
-test("the coordinator cannot be demoted", async () => {
-  const db = {
-    from() {
-      return {
-        select() { return this; },
-        eq() { return this; },
-        single: async () => ({
-          data: { id: userId, access_role: "leader", is_coordinator: true },
-          error: null,
-        }),
-      };
-    },
-  };
-  const service = createMembersService({
-    createAdminClient: () => ({} as SupabaseClient),
-    createPublicClient: () => ({} as SupabaseClient),
-    appUrl: () => "https://scheduler.example",
-  });
-  const error = await serviceError(service.update(makeRequest({
-    ...validInvite,
-    access_role: "member",
-    positions: [],
-  }, { params: { id: userId }, db })));
-  assert.equal(error.status, 403);
-  assert.match(error.message, /coordinator must remain a leader/i);
-});
-
 test("invalid role, group, position level, email, and position ID are rejected", async (t) => {
   const service = createMembersService({
     createAdminClient: () => ({} as SupabaseClient),
@@ -301,7 +272,7 @@ test("a leader cannot change their own access role", async () => {
         select() { return this; },
         eq() { return this; },
         single: async () => ({
-          data: { id: userId, access_role: "leader", is_coordinator: false },
+          data: { id: userId, access_role: "leader" },
           error: null,
         }),
       };

@@ -1,14 +1,12 @@
 import { Router } from "express";
-import { requireCoordinator, requireLeader } from "../../middleware/authenticate.js";
-import { createCrudRoutes } from "../shared/crudRoutes.js";
-import { changeStage, monthsController } from "./controller.js";
+import { requireLeader } from "../../middleware/authenticate.js";
+import { handle } from "../shared/http.js";
+import { monthsService } from "./service.js";
 
 export const monthsRouter = Router();
-monthsRouter.use(createCrudRoutes(monthsController));
-monthsRouter.patch("/:id/stage", requireLeader, (req, res, next) => {
-  if (req.body.stage === "published") {
-    requireCoordinator(req, res, () => changeStage(req, res, next));
-    return;
-  }
-  void changeStage(req, res, next);
-});
+monthsRouter.get("/", handle(monthsService.list));
+monthsRouter.post("/", requireLeader, handle(async (req) => monthsService.create(req), 201));
+monthsRouter.patch("/:id", requireLeader, handle(monthsService.update));
+monthsRouter.patch("/:id/stage", requireLeader, handle(async (req) => monthsService.changeStage(req)));
+monthsRouter.patch("/:id/practice", requireLeader, handle(monthsService.setPractice));
+monthsRouter.delete("/:id", requireLeader, handle(monthsService.remove));
