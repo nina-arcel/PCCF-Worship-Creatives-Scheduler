@@ -2,7 +2,7 @@ import { FormEvent, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "./api";
 import {
-  addDays, eventGroups, formatDate, formatMoment, fromLocalInput, monthName, practiceWeeks, serviceTitle, toLocalInput,
+  addDays, defaultServiceName, eventGroups, formatDate, formatMoment, fromLocalInput, monthName, practiceWeeks, serviceTitle, toLocalInput,
   useAction, useLoad, useMonths, weekday, weekStart, type Month, type Service, type TeamAvailabilityData,
 } from "./lib";
 import { ConfirmButton, Empty, Messages, MonthPicker, PageHeading, StageBar } from "./ui";
@@ -60,7 +60,7 @@ function CalendarGrid({ month, services }: { month: Month; services: Service[] }
         <div className="calendar-day" key={date} style={index === 0 ? { gridColumnStart: weekday(date) + 1 } : undefined}>
           <span>{index + 1}</span>
           {services.filter((service) => service.date === date).map((service) => (
-            <div key={service.id} className={`tag ${service.kind}`} title={serviceTitle(service)}>{service.kind === "event" ? service.name : `Service${service.session ? ` ${service.session}` : ""}`}</div>
+            <div key={service.id} className={`tag ${service.kind}`} title={serviceTitle(service)}>{serviceTitle(service)}</div>
           ))}
           {[...practices].filter(([, day]) => day === date).map(([moment]) => (
             <div key={moment} className="tag practice" title={`Practice ${formatMoment(moment)}`}>Practice {new Date(moment).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</div>
@@ -152,7 +152,7 @@ function AddDate({ month, onChanged }: { month: Month; onChanged: () => void }) 
 
   function choose(next: "service" | "event") {
     setKind(next);
-    setName(next === "service" ? "Worship Service" : "");
+    setName(next === "service" ? defaultServiceName("") : "");
     setDate("");
     setEndsOn("");
     setSession("");
@@ -181,7 +181,12 @@ function AddDate({ month, onChanged }: { month: Month; onChanged: () => void }) 
     <form className="member-form" onSubmit={submit}>
       <h2>{kind === "event" ? "Add special event" : "Add service"}</h2>
       <label>Name<input value={name} required maxLength={120} onChange={(event) => setName(event.target.value)} /></label>
-      <label>{kind === "event" ? "First day" : "Date (Sunday or Wednesday)"}<input type="date" required {...limits} value={date} onChange={(event) => setDate(event.target.value)} /></label>
+      <label>{kind === "event" ? "First day" : "Date (Sunday or Wednesday)"}<input type="date" required {...limits} value={date} onChange={(event) => {
+        const next = event.target.value;
+        // Follow the day's usual name until the leader types their own.
+        if (kind === "service" && name === defaultServiceName(date)) setName(defaultServiceName(next));
+        setDate(next);
+      }} /></label>
       {kind === "event" ? (
         <label>Last day<input type="date" min={date || limits.min} value={endsOn} onChange={(event) => setEndsOn(event.target.value)} /></label>
       ) : (
