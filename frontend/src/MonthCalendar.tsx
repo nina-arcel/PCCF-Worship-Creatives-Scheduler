@@ -91,27 +91,22 @@ function PracticeInput({ label, value, fallbackDate, onSave }: {
 
 function PracticeDays({ month, services, onChanged }: { month: Month; services: Service[]; onChanged: () => void }) {
   const { data } = useLoad<TeamAvailabilityData>(`/availability/team?month_id=${month.id}`);
-  const count = (week: string, days: string[]) =>
-    data?.practice.filter((item) => item.week_start === week && days.includes(item.option)).length ?? 0;
   return (
     <section className="panel">
       <h2>Practice days</h2>
       <p className="muted">Saving sets the practice for that weekend's Sunday and the Wednesday after it. Members see it right away once dates are published.</p>
       <ul className="plain-list">
         {practiceWeeks(services).map((week) => {
-          const saturday = count(week, ["saturday", "either"]);
-          const sunday = count(week, ["sunday", "either"]);
           const affected = services.filter((service) => service.kind === "service" && weekStart(service.date) === week);
           return (
             <li className="answer" key={week}>
               <div className="answer-main">
                 <div>
                   <strong>{formatDate(week)} / {formatDate(addDays(week, 1))}</strong>
-                  <span className="muted">Can attend: {saturday} Saturday, {sunday} Sunday</span>
                   <span className="muted">For {affected.map((service) => formatDate(service.date) + (service.session ? ` ${service.session}` : "")).join(", ")}</span>
                 </div>
                 <PracticeInput key={affected[0].practice_at} label={`Practice for the weekend of ${formatDate(week)}`} value={affected[0].practice_at}
-                  fallbackDate={sunday > saturday ? addDays(week, 1) : week}
+                  fallbackDate={week}
                   onSave={async (practice) => {
                     await api.patch(`/months/${month.id}/practice`, { week_start: week, practice_at: practice });
                     onChanged();
