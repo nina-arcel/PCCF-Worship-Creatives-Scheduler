@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api } from "./api";
 import AvailabilityForm from "./AvailabilityForm";
 import {
-  eventGroups, formatMoment, practiceWeeks, useAction, useLoad, useMonths, type AvailabilityData, type Month,
+  eventGroups, formatMoment, useAction, useLoad, useMonths, type AvailabilityData, type Month,
 } from "./lib";
 import { Empty, Messages, MonthPicker, PageHeading } from "./ui";
 
@@ -20,7 +20,6 @@ function DeadlinePrompt({ month, data, onConfirmed, onDecline }: {
           await api.put("/availability/me", {
             month_id: month.id,
             answers: data.services.map(({ id }) => ({ service_id: id, status: "available" })),
-            practice: practiceWeeks(data.services).map((week) => ({ week_start: week, option: "either" })),
             event_practice: eventGroups(data.services).map(({ id }) => ({ event_group: id, status: "available" })),
           });
           onConfirmed();

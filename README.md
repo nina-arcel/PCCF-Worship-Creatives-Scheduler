@@ -12,7 +12,7 @@ they can no longer serve. Email notifications are not built yet.
    members**. Members then see dates and practice times, but no assignments.
 2. **My Availability / Team Availability:** members answer; leaders see the grid
    and can answer for someone.
-3. **Month Calendar:** leaders set practice days from the attendance counts. A
+3. **Month Calendar:** leaders set the practice day and time. A
    practice weekend covers that Sunday and the following Wednesday.
 4. **Schedule Builder:** leaders assign roles, then any leader publishes.
 5. **My Schedule:** members confirm, or mark Not available to open the slot for a

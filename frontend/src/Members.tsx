@@ -144,7 +144,6 @@ function MemberForm({
         <>
           <label htmlFor="edit-name">Full name</label>
           <input id="edit-name" value={fullName} onChange={(event) => setFullName(event.target.value)} required maxLength={120} />
-          <p className="member-email">{initialMember.email}</p>
         </>
       )}
       <label htmlFor={initialMember ? "edit-group" : "invite-group"}>Group label</label>

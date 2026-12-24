@@ -62,9 +62,9 @@ button[type="submit"]:disabled { cursor: not-allowed; opacity: .55; }
 .members-table th, .members-table td { padding: 14px 16px; border-bottom: 1px solid #edf0eb; vertical-align: top; }
 .members-table thead th { background: #f8faf7; color: #647168; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
 .members-table tbody tr:last-child th, .members-table tbody tr:last-child td { border-bottom: 0; }
-.member-name, .member-email, .invite-status { display: block; }
+.member-name, .invite-status { display: block; }
 .member-name { font-weight: 700; }
-.member-email, .muted { color: #77827b; font-size: 13px; }
+.muted { color: #77827b; font-size: 13px; }
 .invite-status { margin-top: 5px; color: #8a7550; font-size: 12px; }
 .role-pill { display: inline-block; margin: 2px 5px 2px 0; padding: 4px 8px; border-radius: 999px; background: #eef5ef; color: #1f6146; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .member-positions { display: grid; gap: 5px; min-width: 180px; color: #56635b; font-size: 12px; line-height: 1.5; }
@@ -81,7 +81,6 @@ button[type="submit"]:disabled { cursor: not-allowed; opacity: .55; }
 .member-form-heading h2 { margin: 0; font-size: 20px; }
 .member-form > label { margin-top: 4px; }
 .member-form > input, .member-form > select { width: 100%; padding: 11px 12px; border: 1px solid #dce3dc; border-radius: 9px; }
-.member-form .member-email { margin: 0 0 4px; }
 .role-fieldset, .position-fieldset { min-width: 0; margin: 10px 0 0; padding: 14px; border: 1px solid #e5e9e3; border-radius: 10px; }
 .role-fieldset legend, .position-fieldset legend { padding: 0 5px; font-size: 13px; font-weight: 700; }
 .role-fieldset p { margin: 0 0 7px; color: #77827b; font-size: 12px; }
@@ -97,7 +96,6 @@ button[type="submit"]:disabled { cursor: not-allowed; opacity: .55; }
 .member-card { display: grid; gap: 12px; padding: 16px; border: 1px solid #e5e9e3; border-radius: 13px; background: #fff; }
 .member-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .member-card h2 { margin: 0; font-size: 17px; }
-.member-card .member-email { margin: 5px 0 0; overflow-wrap: anywhere; }
 .member-card dl { display: flex; gap: 24px; margin: 0; }
 .member-card dl div { display: grid; gap: 4px; }
 .member-card dt, .mobile-label { color: #77827b; font-size: 11px; font-weight: 650; text-transform: uppercase; }
@@ -169,8 +167,11 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .answer > input { margin-top: 10px; }
 .choice { display: flex; flex-wrap: wrap; gap: 6px; }
 .choice button { min-height: 42px; padding: 8px 14px; border: 1px solid #dce3dc; border-radius: 9px; background: #fff; color: #44534a; font-size: 14px; }
-.choice button[aria-pressed="true"] { border-color: #1f6146; background: #1f6146; color: #fff; font-weight: 700; }
-.choice button[aria-pressed="true"][data-value="not_available"], .choice button[aria-pressed="true"][data-value="neither"] { border-color: #a33b31; background: #a33b31; }
+.choice button[data-value="available"] { border-color: #9fd0ad; background: #edf8f0; color: #17663a; font-weight: 650; }
+.choice button[data-value="not_available"] { border-color: #e9b1aa; background: #fdf1ef; color: #a02c21; font-weight: 650; }
+.choice button[data-value="available"][aria-pressed="true"] { border-color: #1b7a43; background: #1b7a43; color: #fff; }
+.choice button[data-value="not_available"][aria-pressed="true"] { border-color: #b93226; background: #b93226; color: #fff; }
+.practice-time { display: table; margin-top: 5px; padding: 3px 8px; border-radius: 6px; background: #fbf0cf; color: #6b4e09; font-size: 13px; font-weight: 750; }
 .save-bar { position: sticky; bottom: 0; padding: 12px 0; background: #f8f8f5; }
 .save-bar .success-message { margin: 0 0 8px; }
 .practice-input { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
