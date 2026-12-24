@@ -35,9 +35,12 @@ const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => 
         : 500;
   const message = status >= 500
     ? "Service unavailable"
-    : status === 403
-    ? "Request denied"
-    : "Request could not be completed";
+    : typeof error === "object" && error !== null &&
+        "publicMessage" in error && typeof error.publicMessage === "string"
+      ? error.publicMessage
+      : status === 403
+        ? "Request denied"
+        : "Request could not be completed";
   res.status(status).json({ error: message });
 };
 app.use(errorHandler);

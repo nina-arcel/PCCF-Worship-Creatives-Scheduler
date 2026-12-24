@@ -1,0 +1,269 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import express from "express";
+import type { Request } from "express";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import test from "node:test";
+import { membersRouter } from "./routes.js";
+import { createMembersService } from "./service.js";
+
+const userId = "8e29f0dd-2593-4c0d-9442-8659862267b8";
+const positionId = "5320f42a-645a-4a7f-bddd-03d4123441e8";
+
+function makeRequest(
+  body: unknown,
+  options: {
+    params?: Record<string, string>;
+    userId?: string;
+    db?: Record<string, unknown>;
+  } = {},
+) {
+  return {
+    body,
+    params: options.params ?? {},
+    user: {
+      id: options.userId ?? "leader-id",
+      email: "leader@example.com",
+      full_name: "Team Leader",
+      access_role: "leader" as const,
+      is_coordinator: false,
+    },
+    db: options.db as unknown as SupabaseClient,
+  } as Request;
+}
+
+function serviceError(promise: Promise<unknown>) {
+  return promise.then(
+    () => { throw new Error("Expected the service to reject"); },
+    (error: unknown) => error as { message: string; status?: number },
+  );
+}
+
+function createInviteDb(existingProfile: unknown = null, invitedPositions = [positionId]) {
+  const calls: { rpc?: { name: string; args: Record<string, unknown> } } = {};
+  const db = {
+    from(table: string) {
+      const query = {
+        select() { return this; },
+        in() { return Promise.resolve({ data: invitedPositions.map((id) => ({ id })), error: null }); },
+        eq() { return this; },
+        maybeSingle() { return Promise.resolve({ data: existingProfile, error: null }); },
+      };
+      assert.ok(table === "positions" || table === "profiles");
+      return query;
+    },
+    rpc(name: string, args: Record<string, unknown>) {
+      calls.rpc = { name, args };
+      return Promise.resolve({ data: { id: userId, ...args }, error: null });
+    },
+  };
+  return { db, calls };
+}
+
+const validInvite = {
+  full_name: "New Member",
+  email: "NEW.MEMBER@example.com",
+  access_role: "member",
+  group_label: "jam",
+  positions: [{ position_id: positionId, level: "trainee" }],
+};
+
+test("members cannot list, invite, read, or edit through the members endpoints", async () => {
+  const app = express();
+  app.use(express.json());
+  app.use("/api/members", (req, _res, next) => {
+    req.user = {
+      id: "member-id",
+      email: "member@example.com",
+      full_name: "Member",
+      access_role: "member",
+      is_coordinator: false,
+    };
+    req.db = {} as SupabaseClient;
+    next();
+  }, membersRouter);
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const address = server.address() as AddressInfo;
+  try {
+    const baseUrl = `http://127.0.0.1:${address.port}/api/members`;
+    const requests = [
+      fetch(baseUrl),
+      fetch(baseUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(validInvite) }),
+      fetch(`${baseUrl}/${userId}`),
+      fetch(`${baseUrl}/${userId}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(validInvite) }),
+      fetch(`${baseUrl}/${userId}/resend-invite`, { method: "POST" }),
+    ];
+    const responses = await Promise.all(requests);
+    assert.deepEqual(responses.map(({ status }) => status), [403, 403, 403, 403, 403]);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
+test("a leader can invite a member and store their role, group, and position levels", async () => {
+  const { db, calls } = createInviteDb();
+  let sentEmail = "";
+  let redirectTo = "";
+  const service = createMembersService({
+    createAdminClient: () => ({
+      auth: { admin: { inviteUserByEmail: async (email: string, options: { redirectTo: string }) => {
+        sentEmail = email;
+        redirectTo = options.redirectTo;
+        return { data: { user: { id: userId } }, error: null };
+      } } },
+    } as unknown as SupabaseClient),
+    createPublicClient: () => ({} as SupabaseClient),
+    appUrl: () => "https://scheduler.example",
+  });
+  const previousUrl = process.env.SUPABASE_URL;
+  const previousKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.SUPABASE_URL = "https://project.example";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-key";
+  try {
+    await service.create(makeRequest(validInvite, { db }));
+  } finally {
+    if (previousUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = previousUrl;
+    if (previousKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = previousKey;
+  }
+
+  assert.equal(sentEmail, "new.member@example.com");
+  assert.equal(redirectTo, "https://scheduler.example/set-password");
+  assert.equal(calls.rpc?.name, "update_member_details");
+  assert.deepEqual(calls.rpc?.args.member_positions, [{ position_id: positionId, level: "trainee" }]);
+  assert.equal(calls.rpc?.args.member_access_role, "member");
+  assert.equal(calls.rpc?.args.member_group_label, "jam");
+});
+
+test("an existing profile email is rejected as a duplicate", async () => {
+  const { db } = createInviteDb({ id: "existing-member" });
+  const service = createMembersService({
+    createAdminClient: () => { throw new Error("Should not invite an existing email"); },
+    createPublicClient: () => ({} as SupabaseClient),
+    appUrl: () => "https://scheduler.example",
+  });
+  const error = await serviceError(service.create(makeRequest(validInvite, { db })));
+  assert.equal(error.status, 409);
+  assert.match(error.message, /already exists/i);
+});
+
+test("a leader can resend an invite only to a member who has not signed in", async () => {
+  let resendOptions: { type: string; email: string; options?: { emailRedirectTo?: string } } | undefined;
+  const db = {
+    from() {
+      return {
+        select() { return this; },
+        eq() { return this; },
+        single: async () => ({
+          data: { email: "pending@example.com", has_signed_in: false },
+          error: null,
+        }),
+      };
+    },
+  };
+  const service = createMembersService({
+    createAdminClient: () => { throw new Error("Resend must not use the service-role key"); },
+    createPublicClient: () => ({
+      auth: { resend: async (options: typeof resendOptions) => {
+        resendOptions = options;
+        return { error: null };
+      } },
+    } as unknown as SupabaseClient),
+    appUrl: () => "https://scheduler.example",
+  });
+  const previousUrl = process.env.SUPABASE_URL;
+  const previousKey = process.env.SUPABASE_ANON_KEY;
+  process.env.SUPABASE_URL = "https://project.example";
+  process.env.SUPABASE_ANON_KEY = "test-anon-key";
+  try {
+    await service.resendInvite(makeRequest(null, { params: { id: userId }, db }));
+  } finally {
+    if (previousUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = previousUrl;
+    if (previousKey === undefined) delete process.env.SUPABASE_ANON_KEY;
+    else process.env.SUPABASE_ANON_KEY = previousKey;
+  }
+  assert.deepEqual(resendOptions, {
+    type: "signup",
+    email: "pending@example.com",
+    options: { emailRedirectTo: "https://scheduler.example/set-password" },
+  });
+});
+
+test("the coordinator cannot be demoted", async () => {
+  const db = {
+    from() {
+      return {
+        select() { return this; },
+        eq() { return this; },
+        single: async () => ({
+          data: { id: userId, access_role: "leader", is_coordinator: true },
+          error: null,
+        }),
+      };
+    },
+  };
+  const service = createMembersService({
+    createAdminClient: () => ({} as SupabaseClient),
+    createPublicClient: () => ({} as SupabaseClient),
+    appUrl: () => "https://scheduler.example",
+  });
+  const error = await serviceError(service.update(makeRequest({
+    ...validInvite,
+    access_role: "member",
+    positions: [],
+  }, { params: { id: userId }, db })));
+  assert.equal(error.status, 403);
+  assert.match(error.message, /coordinator must remain a leader/i);
+});
+
+test("invalid role, group, position level, email, and position ID are rejected", async (t) => {
+  const service = createMembersService({
+    createAdminClient: () => ({} as SupabaseClient),
+    createPublicClient: () => ({} as SupabaseClient),
+    appUrl: () => "https://scheduler.example",
+  });
+  const invalidCases = [
+    { ...validInvite, access_role: "owner" },
+    { ...validInvite, group_label: "other" },
+    { ...validInvite, positions: [{ position_id: positionId, level: "expert" }] },
+    { ...validInvite, email: "not-an-email" },
+    { ...validInvite, positions: [{ position_id: "not-a-uuid", level: "regular" }] },
+  ];
+  for (const [index, body] of invalidCases.entries()) {
+    await t.test(`invalid input ${index + 1}`, async () => {
+      const error = await serviceError(service.create(makeRequest(body, { db: {} })));
+      assert.equal(error.status, 400);
+    });
+  }
+});
+
+test("a leader cannot change their own access role", async () => {
+  const db = {
+    from() {
+      return {
+        select() { return this; },
+        eq() { return this; },
+        single: async () => ({
+          data: { id: userId, access_role: "leader", is_coordinator: false },
+          error: null,
+        }),
+      };
+    },
+  };
+  const service = createMembersService({
+    createAdminClient: () => ({} as SupabaseClient),
+    createPublicClient: () => ({} as SupabaseClient),
+    appUrl: () => "https://scheduler.example",
+  });
+  const error = await serviceError(service.update(makeRequest({
+    ...validInvite,
+    access_role: "member",
+    positions: [],
+  }, { params: { id: userId }, userId, db })));
+  assert.equal(error.status, 403);
+  assert.match(error.message, /cannot change your own access role/i);
+});

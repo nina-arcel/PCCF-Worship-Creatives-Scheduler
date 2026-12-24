@@ -37,9 +37,28 @@ email notifications, and schedule copying are intentionally out of scope.
 
    The Vite development server proxies `/api` to `http://localhost:3001`.
 
-6. Create a user with Supabase Auth. New users receive the `member` role;
-   configure leaders and the single coordinator by updating their profiles
-   through a trusted Supabase admin workflow.
+6. Configure Supabase Auth URLs as described under [Supabase Auth settings](#supabase-auth-settings).
+   New users receive the `member` role; configure initial leaders and the
+   coordinator by updating their profiles through a trusted Supabase admin
+   workflow. Leaders can then invite and manage the rest of the team from the
+   Members screen.
+
+### Supabase Auth settings
+
+In Supabase **Authentication → URL Configuration**:
+
+- Set **Site URL** to your production app origin, such as
+  `https://your-production-domain.example`.
+- Add these **Redirect URLs**:
+  - `https://your-production-domain.example/set-password`
+  - `https://your-production-domain.example/reset-password`
+  - `http://localhost:5173/set-password` and
+    `http://localhost:5173/reset-password` for local development
+- Set the backend `APP_URL` environment variable to the same production origin.
+  The invitation endpoint appends `/set-password` to it.
+
+Supabase's built-in email service is limited to a few messages per hour. Set up
+custom SMTP before inviting the full team to avoid rate limits.
 
 ## Checks
 
@@ -47,7 +66,7 @@ email notifications, and schedule copying are intentionally out of scope.
 npm test --workspace backend
 npm run typecheck --workspace backend
 npm run typecheck --workspace frontend
-npm run build --workspace frontend
+npm run build
 ```
 
 ## Deployment
@@ -65,9 +84,8 @@ Configure these environment variables in the Vercel project:
 - `SUPABASE_URL`
 - `SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
+- `APP_URL` (the production app origin, without a path)
 
 Keep the service-role key server-side; do not add it to frontend variables.
-
-See `docs/product-description.md` for product details when available. That
-document was not present in this checkout, so this scaffold follows the issue
-requirements.
+Apply all SQL migrations in timestamp order before deploying application code
+that depends on them.
