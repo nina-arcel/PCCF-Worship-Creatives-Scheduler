@@ -163,11 +163,11 @@ export default function App() {
           ))}
         </nav>
         <main className={page === "Members" || page === "Team Availability" ? "content content-wide" : "content"}>
-          {page === "My Schedule" && <MySchedule userId={session.user.id} isLeader={isLeader} />}
+          {page === "My Schedule" && <MySchedule userId={session.user.id} isLeader={isLeader} onNavigate={setPage} />}
           {page === "My Availability" && <MyAvailability />}
           {page === "Month Calendar" && <MonthCalendar isLeader={isLeader} />}
           {isLeader && page === "Members" && <Members currentUserId={session.user.id} />}
-          {isLeader && page === "Team Availability" && <TeamAvailability />}
+          {isLeader && page === "Team Availability" && <TeamAvailability onNavigate={setPage} />}
           {isLeader && page === "Schedule Builder" && <ScheduleBuilder />}
           {isLeader && page === "Settings" && <Settings />}
         </main>

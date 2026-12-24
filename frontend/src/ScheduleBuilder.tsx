@@ -29,7 +29,7 @@ type Candidate = Check & {
 const groupNames: Record<Candidate["group"], string> = {
   available: "Available",
   available_serving: "Available, already serving",
-  no_response: "No response",
+  no_response: "No availability sent yet (ask first)",
   not_available: "Marked not available (ask first)",
 };
 const statusNames = {
@@ -61,6 +61,9 @@ function CandidatePanel({ service, position, replacing, onDone, onClose }: {
       <Messages error={error || action.error} />
       {!data && !error && <p role="status">Loading members…</p>}
       {data?.length === 0 && <p className="muted">No member holds this position yet. Add it in Members.</p>}
+      {candidates.some(({ group }) => group === "no_response") && (
+        <p className="muted">Members can be assigned once their availability is saved. You can ask them here, or enter their answer in Team Availability.</p>
+      )}
       {candidates.some((candidate) => candidate.needs_reason) && (
         <label>
           Reason for giving someone two roles
@@ -89,7 +92,7 @@ function CandidatePanel({ service, position, replacing, onDone, onClose }: {
                         {candidate.messages.map((message) => <span key={message} className={blocked ? "error" : "warning"}>{message}</span>)}
                       </span>
                     </label>
-                    {group !== "not_available" && (
+                    {(group === "available" || group === "available_serving") && (
                       <button type="button" className="secondary-button" disabled={blocked || action.busy || reasonMissing(candidate)}
                         onClick={() => submit(() => api.post("/assignments", {
                           ...slot, member_id: candidate.member_id, replaces_assignment_id: replacing?.id,
@@ -151,6 +154,7 @@ function ServiceEditor({ data, service, onChanged }: {
   const [open, setOpen] = useState<{ position: string; replacing: Assignment | null } | null>(null);
   const { busy, error, run } = useAction();
   const editable = data.month.stage !== "closed";
+  const assignable = editable && data.month.stage !== "collecting";
   const published = data.month.stage === "published";
   const nameOf = (id: string) => data.members.find((member) => member.id === id)?.full_name ?? "Unknown";
   const change = (action: () => Promise<unknown>) => void run(async () => {
@@ -189,7 +193,7 @@ function ServiceEditor({ data, service, onChanged }: {
                 <li className="slot" key={position.id}>
                   <div className="row spread">
                     <strong>{position.name}</strong>
-                    {editable && (
+                    {assignable && (
                       <button type="button" className="text-button" onClick={() => setOpen({ position: position.id, replacing: null })}>
                         {current.length ? "Add another" : "Assign"}
                       </button>
@@ -200,7 +204,7 @@ function ServiceEditor({ data, service, onChanged }: {
                     <div className="row assigned" key={assignment.id}>
                       <span>{nameOf(assignment.member_id)}</span>
                       <span className={`status ${assignment.status}`}>{statusNames[assignment.status]}</span>
-                      {editable && assignment.status === "needs_replacement" && (
+                      {assignable && assignment.status === "needs_replacement" && (
                         <button type="button" className="secondary-button" onClick={() => setOpen({ position: position.id, replacing: assignment })}>Find replacement</button>
                       )}
                       {published && assignment.status !== "needs_replacement" && (
@@ -220,7 +224,7 @@ function ServiceEditor({ data, service, onChanged }: {
                   ))}
                   {requests.length > 0 && (
                     <ul className="plain-list">
-                      {requests.map((request) => <RequestLine key={request.id} request={request} name={nameOf(request.member_id)} editable={editable} onDone={onChanged} />)}
+                      {requests.map((request) => <RequestLine key={request.id} request={request} name={nameOf(request.member_id)} editable={assignable} onDone={onChanged} />)}
                     </ul>
                   )}
                   {open?.position === position.id && (
@@ -251,6 +255,7 @@ function BuilderMonth({ month, onMonthChanged }: { month: Month; onMonthChanged:
     <>
       <StageBar month={data.month} onChanged={() => { reload(); onMonthChanged(); }}
         publishNote={`${unfilled} unfilled position${unfilled === 1 ? "" : "s"} and ${issues} conflict${issues === 1 ? "" : "s"} across the month.`} />
+      {data.month.stage === "collecting" && <p className="notice">Members are still sending their availability. Select Start scheduling when you are ready to assign roles. Members can still answer after that.</p>}
       {data.services.length === 0 && <Empty title="No dates in this month">Add services or events in Month Calendar.</Empty>}
       <div className="service-tabs" role="group" aria-label="Choose a date">
         {data.services.map((item) => (

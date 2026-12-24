@@ -74,9 +74,15 @@ test("candidates are ordered free, already serving, no response, not available",
 test("issues list open slots, unavailable members and double roles", () => {
   const issues = serviceIssues(schedule(
     [assigned("ana", "Drums"), assigned("ana", "Lights"), assigned("ben", "Bass", "needs_replacement"), assigned("cai", "Lead")],
-    { availability: [{ member_id: "cai", service_id: "s1", status: "not_available", note: null }] },
+    { availability: [
+      { member_id: "ana", service_id: "s1", status: "available", note: null },
+      { member_id: "cai", service_id: "s1", status: "not_available", note: null },
+    ] },
   ), "s1");
   assert.deepEqual(issues, [
     "Bass needs a replacement for ben", "ana has two roles: Drums and Lights", "cai is marked Not available",
+  ]);
+  assert.deepEqual(serviceIssues(schedule([assigned("dee", "Drums")]), "s1"), [
+    "dee has not submitted availability for this date",
   ]);
 });

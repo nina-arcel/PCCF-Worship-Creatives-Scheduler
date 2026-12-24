@@ -27,6 +27,7 @@ export type Answer = {
   status: "available" | "not_available";
   note: string | null;
   entered_by: string;
+  created_at?: string;
 };
 export type PracticeOption = "saturday" | "sunday" | "either" | "neither";
 export type AvailabilityData = {
@@ -132,6 +133,8 @@ export const practiceWeeks = (services: Service[]) =>
 export function localToday() {
   return toLocalInput(new Date().toISOString()).slice(0, 10);
 }
+
+export const isPast = (moment: string | null) => moment !== null && new Date(moment) < new Date();
 
 /** Converts between an ISO moment and a datetime-local field in the person's time zone. */
 export function toLocalInput(moment: string | null) {

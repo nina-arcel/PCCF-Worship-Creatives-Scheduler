@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { api } from "./api";
-import { formatDate, formatMoment, localToday, serviceTitle, useAction, useLoad, useMonths } from "./lib";
+import LeaderAttention from "./LeaderAttention";
+import {
+  formatDate, formatMoment, isPast, localToday, monthName, serviceTitle, useAction, useLoad, useMonths,
+  type AvailabilityData, type Month,
+} from "./lib";
 import { CopyButton, Empty, loadSummary, Messages, MonthPicker, PageHeading } from "./ui";
 
 type Row = {
@@ -136,7 +140,25 @@ function TeamSchedule({ userId, isLeader }: { userId: string; isLeader: boolean 
   );
 }
 
-export default function MySchedule({ userId, isLeader }: { userId: string; isLeader: boolean }) {
+/** Reminds a member who has sent nothing for an open month. */
+function AvailabilityReminder({ month, onOpen }: { month: Month; onOpen: () => void }) {
+  const { data } = useLoad<AvailabilityData>(`/availability/me?month_id=${month.id}`);
+  if (!data || data.services.length === 0 || data.answers.length > 0) return null;
+  const deadline = month.availability_deadline;
+  return (
+    <section className="panel attention">
+      <h2>{isPast(deadline) ? "Your availability is late" : "Send your availability"} for {monthName(month)}</h2>
+      <p>{deadline && `${isPast(deadline) ? "The deadline was" : "Please answer by"} ${formatMoment(deadline)}. `}Leaders can't assign you until you answer.</p>
+      <button type="button" className="primary-button" onClick={onOpen}>Open My Availability</button>
+    </section>
+  );
+}
+
+export default function MySchedule({ userId, isLeader, onNavigate }: {
+  userId: string; isLeader: boolean; onNavigate: (page: string) => void;
+}) {
+  const { months } = useMonths(({ dates_published: published, stage }) =>
+    published && (stage === "collecting" || stage === "scheduling"));
   const { data, error, reload } = useLoad<Mine>("/schedule/mine");
   const [version, setVersion] = useState(0);
   const action = useAction();
@@ -153,6 +175,8 @@ export default function MySchedule({ userId, isLeader }: { userId: string; isLea
       <PageHeading eyebrow="MEMBER SPACE" title="My Schedule" />
       <Messages error={error || action.error} success={action.success} />
       {!data && !error && <p role="status">Loading your schedule…</p>}
+      {isLeader && <LeaderAttention key={`attention-${version}`} onOpen={() => onNavigate("Schedule Builder")} />}
+      {months.map((month) => <AvailabilityReminder key={month.id} month={month} onOpen={() => onNavigate("My Availability")} />)}
 
       {requests.length > 0 && (
         <section>
@@ -208,7 +232,7 @@ export default function MySchedule({ userId, isLeader }: { userId: string; isLea
         </section>
       )}
 
-      <TeamSchedule key={version} userId={userId} isLeader={isLeader} />
+      <TeamSchedule key={`team-${version}`} userId={userId} isLeader={isLeader} />
     </section>
   );
 }

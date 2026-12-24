@@ -134,6 +134,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .screen h3 { margin: 0 0 6px; font-size: 16px; }
 .screen h4 { margin: 14px 0 4px; color: #548064; font-size: 13px; }
 .screen > section { margin-top: 28px; }
+.screen .attention ul { margin-bottom: 12px; line-height: 1.7; }
 .screen .muted { font-size: 13px; line-height: 1.5; }
 .section-heading { margin-bottom: 14px; }
 .panel { margin: 16px 0; padding: 18px; border: 1px solid #e5e9e3; border-radius: 14px; background: #fff; }
@@ -180,6 +181,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .panel .role-line:last-child { margin-bottom: 8px; }
 .status { padding: 3px 8px; border-radius: 999px; background: #f2f4f0; color: #56635b; font-size: 12px; font-weight: 650; white-space: nowrap; }
 .status.confirmed { background: #e3f1e6; color: #1f6146; }
+.status.late { margin-left: 8px; background: #fbf0cf; color: #6b4e09; }
 .status.needs_replacement { background: #fbe9e6; color: #a33b31; }
 .lineup { margin: 10px 0; font-size: 14px; }
 .lineup div { display: flex; gap: 10px; padding: 3px 0; }

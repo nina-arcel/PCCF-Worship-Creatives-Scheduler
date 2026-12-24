@@ -3,7 +3,7 @@
 A mobile-first scheduling app for PCCF worship and creatives teams. Leaders open
 a month, publish its dates, collect availability, set practice days, assign
 roles and publish the schedule. Members answer, confirm, and hand over slots
-they can no longer serve. Email notifications are not built yet.
+they can no longer serve. Email notifications are optional.
 
 ## Monthly workflow
 
@@ -11,10 +11,12 @@ they can no longer serve. Email notifications are not built yet.
    Wednesday Prayer Meetings are added), adds events and AM/PM services, and selects **Publish dates to
    members**. Members then see dates and practice times, but no assignments.
 2. **My Availability / Team Availability:** members answer; leaders see the grid
-   and can answer for someone.
+   and can answer for someone. Late members are marked and reminded in the app.
 3. **Month Calendar:** leaders set the practice day and time. A
    practice weekend covers that Sunday and the following Wednesday.
-4. **Schedule Builder:** leaders assign roles, then any leader publishes.
+4. **Schedule Builder:** a leader starts scheduling, assigns roles and publishes. Only
+   members whose availability for the date is saved can be assigned; anyone else
+   is asked first, and accepting records them as available.
 5. **My Schedule:** members confirm, or mark Not available to open the slot for a
    replacement. Leaders, and the Program Coordinator assigned to a service, can
    copy its schedule as text.
@@ -75,6 +77,40 @@ In Supabase **Authentication → URL Configuration**:
 Supabase's built-in email service is limited to a few messages per hour. Set up
 custom SMTP before inviting the full team to avoid rate limits.
 
+### Email notifications
+
+The API sends notifications through any SMTP provider. Until `SMTP_HOST` and
+`EMAIL_FROM` are set, the app works normally and sends nothing.
+
+| When | Who is emailed |
+| --- | --- |
+| Dates are published | Everyone |
+| A leader selects **Email a reminder** in Team Availability | Members with no answer |
+| The deadline passes (checked once a day) | Members with no answer, once per deadline |
+| The schedule is published | Everyone |
+| A role is given, confirmed or removed after publishing | That member |
+| A leader asks someone to serve | The people asked |
+| Someone accepts, declines or volunteers | Leaders |
+| Someone can no longer serve | Leaders |
+
+"Everyone" and reminders skip people who have not signed in yet.
+
+To use a Gmail account, turn on 2-Step Verification, create an
+[app password](https://myaccount.google.com/apppasswords), and set:
+
+| Variable | Value |
+| --- | --- |
+| `SMTP_HOST` | `smtp.gmail.com` |
+| `SMTP_PORT` | `465` |
+| `SMTP_USER` | the Gmail address |
+| `SMTP_PASS` | the app password, without spaces |
+| `EMAIL_FROM` | `PCCF Scheduler <the Gmail address>` |
+| `APP_TIME_ZONE` | time zone for dates in emails; defaults to `Asia/Manila` |
+| `CRON_SECRET` | any long random text; protects the daily deadline check |
+
+Redeploy after changing them, then use **Settings → Send a test email**. The
+daily check is the cron job in `vercel.json`, at 00:00 UTC (8 AM in Manila).
+
 ## Checks
 
 ```sh
@@ -100,6 +136,8 @@ Configure these environment variables in the Vercel project:
 - `SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `APP_URL` (the production app origin, without a path)
+- For email notifications: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`,
+  `EMAIL_FROM`, `APP_TIME_ZONE` and `CRON_SECRET` (see below)
 
 Keep the service-role key server-side; do not add it to frontend variables.
 Apply all SQL migrations in timestamp order before deploying application code

@@ -63,6 +63,7 @@ export default function Settings() {
   const ministries = useLoad<Ministry[]>("/positions/ministries");
   const positions = useLoad<Position[]>("/positions");
   const action = useAction();
+  const email = useAction();
   return (
     <section className="screen">
       <PageHeading eyebrow="LEADER SPACE" title="Settings" />
@@ -85,6 +86,15 @@ export default function Settings() {
             </li>
           ))}
         </ul>
+      </section>
+      <section className="panel">
+        <h2>Email notifications</h2>
+        <p className="muted">Send yourself a test to check that email is set up.</p>
+        <button type="button" className="secondary-button" disabled={email.busy}
+          onClick={() => void email.run(() => api.post("/notifications/test"), "Test email sent. Check your inbox and spam folder.")}>
+          {email.busy ? "Sending…" : "Send a test email"}
+        </button>
+        <Messages error={email.error} success={email.success} />
       </section>
       {ministries.data?.map((ministry) => (
         <section className="panel" key={ministry.id}>
