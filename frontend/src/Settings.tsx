@@ -13,7 +13,6 @@ const ruleNames: Record<string, string> = {
   other_two_roles: "Any other two roles in one service",
   two_instruments: "Two instruments in one service",
   two_singing_parts: "Two singing parts in one service",
-  trainee_alone: "Trainee with no experienced member in that section",
 };
 
 function PositionLine({ position, onChanged }: { position: Position; onChanged: () => void }) {
@@ -72,9 +71,9 @@ export default function Settings() {
         <h2>Assignment rules</h2>
         <p className="muted">What happens when a leader gives someone a role. Warnings about two roles need a reason.</p>
         <ul className="plain-list">
-          {rules.data?.map((rule) => (
+          {rules.data?.filter(({ key }) => key in ruleNames).map((rule) => (
             <li className="answer answer-main" key={rule.key}>
-              <label htmlFor={`rule-${rule.key}`}>{ruleNames[rule.key] ?? rule.key}</label>
+              <label htmlFor={`rule-${rule.key}`}>{ruleNames[rule.key]}</label>
               <select id={`rule-${rule.key}`} value={rule.action} disabled={action.busy} onChange={(event) => void action.run(async () => {
                 await api.put(`/rules/${rule.key}`, { action: event.target.value });
                 rules.reload();

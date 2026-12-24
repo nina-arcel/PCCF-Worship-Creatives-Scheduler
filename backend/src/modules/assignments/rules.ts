@@ -6,8 +6,7 @@ export type RuleKey =
   | "singer_message_coordinator"
   | "other_two_roles"
   | "two_instruments"
-  | "two_singing_parts"
-  | "trainee_alone";
+  | "two_singing_parts";
 export type Rules = Record<RuleKey, RuleAction>;
 
 export type Position = {
@@ -22,7 +21,7 @@ export type Member = {
   id: string;
   full_name: string;
   group_label: string | null;
-  positions: { position_id: string; level: "regular" | "trainee" | "mentor" }[];
+  position_ids: string[];
 };
 export type Assignment = {
   id: string;
@@ -47,7 +46,6 @@ export type Candidate = Check & {
   member_id: string;
   full_name: string;
   group_label: string | null;
-  level: string;
   group: CandidateGroup;
   other_roles: string[];
   times_serving: number;
@@ -86,37 +84,12 @@ export function checkCombination(
   return result;
 }
 
-const levelOf = (member: Member | undefined, positionId: string) =>
-  member?.positions.find(({ position_id: id }) => id === positionId)?.level;
-
-/** True when a section of the service has trainees and nobody experienced. */
-function traineeAlone(schedule: Schedule, serviceId: string, ministryId: string, extra?: Assignment) {
-  const members = new Map(schedule.members.map((member) => [member.id, member]));
-  const inMinistry = new Set(
-    schedule.positions.filter((position) => position.ministry_id === ministryId).map(({ id }) => id),
-  );
-  const levels = [...schedule.assignments, ...(extra ? [extra] : [])]
-    .filter((item) => item.service_id === serviceId && isServing(item) && inMinistry.has(item.position_id))
-    .map((item) => levelOf(members.get(item.member_id), item.position_id));
-  return levels.length > 0 && levels.every((level) => level === "trainee");
-}
-
-/** Everything that applies to adding this member; a trainee warning needs no reason. */
+/** Checks adding this member; a warning can be overridden with a reason. */
 export function checkAssignment(
   schedule: Schedule, serviceId: string, positionId: string, memberId: string,
 ): Check & { needs_reason: boolean } {
   const check = checkCombination(schedule, serviceId, positionId, memberId);
-  const needsReason = check.action === "warn";
-  const position = schedule.positions.find(({ id }) => id === positionId);
-  const action = schedule.rules.trainee_alone;
-  if (position && action !== "allow" && traineeAlone(schedule, serviceId, position.ministry_id, {
-    id: "", service_id: serviceId, position_id: positionId, member_id: memberId,
-    status: "assigned", override_reason: null,
-  })) {
-    check.messages.push(`Trainee with no experienced member in ${position.ministry_name}`);
-    if (check.action !== "block") check.action = action;
-  }
-  return { ...check, needs_reason: needsReason && check.action !== "block" };
+  return { ...check, needs_reason: check.action === "warn" };
 }
 
 const groupOrder: CandidateGroup[] = ["available", "available_serving", "no_response", "not_available"];
@@ -128,7 +101,7 @@ export function listCandidates(
 ): (Candidate & { needs_reason: boolean })[] {
   const positionNames = new Map(schedule.positions.map(({ id, name }) => [id, name]));
   return schedule.members
-    .filter((member) => levelOf(member, positionId))
+    .filter((member) => member.position_ids.includes(positionId))
     .map((member) => {
       const serving = schedule.assignments.filter((item) => item.member_id === member.id && isServing(item));
       const here = serving.filter((item) => item.service_id === serviceId);
@@ -142,7 +115,6 @@ export function listCandidates(
         member_id: member.id,
         full_name: member.full_name,
         group_label: member.group_label,
-        level: levelOf(member, positionId) as string,
         group,
         other_roles: here.map((item) => positionNames.get(item.position_id) ?? ""),
         times_serving: new Set(serving.map((item) => item.service_id)).size,
@@ -182,13 +154,6 @@ export function serviceIssues(schedule: Schedule, serviceId: string): string[] {
       const reason = second.override_reason ?? first.override_reason;
       issues.push(`${names.get(memberId)} has two roles: ${a.name} and ${b.name}${reason ? ` (reason: ${reason})` : ""}`);
     }));
-  }
-  if (schedule.rules.trainee_alone !== "allow") {
-    for (const [ministryId, name] of new Map(schedule.positions.map((p) => [p.ministry_id, p.ministry_name]))) {
-      if (traineeAlone(schedule, serviceId, ministryId)) {
-        issues.push(`${name} has a trainee with no experienced member`);
-      }
-    }
   }
   return issues;
 }

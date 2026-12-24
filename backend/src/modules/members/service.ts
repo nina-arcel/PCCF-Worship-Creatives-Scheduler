@@ -3,8 +3,7 @@ import type { Request } from "express";
 
 type AccessRole = "member" | "leader";
 type GroupLabel = "youth_band" | "jam";
-type PositionLevel = "regular" | "trainee" | "mentor";
-type MemberPositionInput = { position_id: string; level: PositionLevel };
+type MemberPositionInput = { position_id: string };
 
 type MembersDependencies = {
   createAdminClient: (url: string, key: string) => SupabaseClient;
@@ -13,7 +12,7 @@ type MembersDependencies = {
 };
 
 const memberSelection =
-  "id, full_name, email, access_role, group_label, has_signed_in, member_positions(position_id, level, positions(id, name, ministries(id, name)))";
+  "id, full_name, email, access_role, group_label, has_signed_in, member_positions(position_id, positions(id, name, ministries(id, name)))";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -62,10 +61,7 @@ function validatePositionInputs(value: unknown): MemberPositionInput[] {
       throw memberError("A position can only be selected once", 400);
     }
     seen.add(item.position_id);
-    if (item.level !== "regular" && item.level !== "trainee" && item.level !== "mentor") {
-      throw memberError("Position level must be regular, trainee, or mentor", 400);
-    }
-    return { position_id: item.position_id, level: item.level };
+    return { position_id: item.position_id };
   });
 }
 
@@ -120,7 +116,8 @@ async function updateMemberDetails(
     member_full_name: fields.full_name,
     member_access_role: fields.access_role,
     member_group_label: fields.group_label,
-    member_positions: positions,
+    // The database function requires a level; the app no longer uses levels.
+    member_positions: positions.map(({ position_id }) => ({ position_id, level: "regular" })),
   });
   if (error) throw error;
   return data;

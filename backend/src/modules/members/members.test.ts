@@ -65,7 +65,7 @@ const validInvite = {
   email: "NEW.MEMBER@example.com",
   access_role: "member",
   group_label: "jam",
-  positions: [{ position_id: positionId, level: "trainee" }],
+  positions: [{ position_id: positionId }],
 };
 
 test("members cannot list, invite, read, or edit through the members endpoints", async () => {
@@ -100,7 +100,7 @@ test("members cannot list, invite, read, or edit through the members endpoints",
   }
 });
 
-test("a leader can invite a member and store their role, group, and position levels", async () => {
+test("a leader can invite a member and store their role, group, and positions", async () => {
   const { db, calls } = createInviteDb();
   let sentEmail = "";
   let redirectTo = "";
@@ -132,7 +132,7 @@ test("a leader can invite a member and store their role, group, and position lev
   assert.equal(sentEmail, "new.member@example.com");
   assert.equal(redirectTo, "https://scheduler.example/set-password");
   assert.equal(calls.rpc?.name, "update_member_details");
-  assert.deepEqual(calls.rpc?.args.member_positions, [{ position_id: positionId, level: "trainee" }]);
+  assert.deepEqual(calls.rpc?.args.member_positions, [{ position_id: positionId, level: "regular" }]);
   assert.equal(calls.rpc?.args.member_access_role, "member");
   assert.equal(calls.rpc?.args.member_group_label, "jam");
 });
@@ -244,7 +244,7 @@ test("a leader can resend an invite only to a member who has not signed in", asy
   });
 });
 
-test("invalid role, group, position level, email, and position ID are rejected", async (t) => {
+test("invalid role, group, duplicate position, email, and position ID are rejected", async (t) => {
   const service = createMembersService({
     createAdminClient: () => ({} as SupabaseClient),
     createPublicClient: () => ({} as SupabaseClient),
@@ -253,9 +253,9 @@ test("invalid role, group, position level, email, and position ID are rejected",
   const invalidCases = [
     { ...validInvite, access_role: "owner" },
     { ...validInvite, group_label: "other" },
-    { ...validInvite, positions: [{ position_id: positionId, level: "expert" }] },
+    { ...validInvite, positions: [{ position_id: positionId }, { position_id: positionId }] },
     { ...validInvite, email: "not-an-email" },
-    { ...validInvite, positions: [{ position_id: "not-a-uuid", level: "regular" }] },
+    { ...validInvite, positions: [{ position_id: "not-a-uuid" }] },
   ];
   for (const [index, body] of invalidCases.entries()) {
     await t.test(`invalid input ${index + 1}`, async () => {

@@ -4,7 +4,6 @@ import { apiError } from "./lib";
 
 type Role = "member" | "leader";
 type GroupLabel = "youth_band" | "jam";
-type PositionLevel = "regular" | "trainee" | "mentor";
 
 type Position = {
   id: string;
@@ -15,7 +14,6 @@ type Position = {
 
 type MemberPosition = {
   position_id: string;
-  level: PositionLevel;
   positions: {
     id: string;
     name: string;
@@ -38,12 +36,11 @@ type MemberFormValues = {
   email?: string;
   access_role: Role;
   group_label: GroupLabel | "";
-  positions: { position_id: string; level: PositionLevel }[];
+  positions: { position_id: string }[];
 };
 
 type Props = { currentUserId: string };
 
-const levels: PositionLevel[] = ["regular", "trainee", "mentor"];
 const groupLabels: { value: GroupLabel | ""; label: string }[] = [
   { value: "", label: "None" },
   { value: "youth_band", label: "Youth Band" },
@@ -52,7 +49,7 @@ const groupLabels: { value: GroupLabel | ""; label: string }[] = [
 
 function memberPositions(member: Member) {
   return member.member_positions
-    .map(({ level, positions: position }) => position ? { ...position, level } : null)
+    .map(({ positions: position }) => position)
     .filter((position): position is NonNullable<typeof position> => position !== null)
     .sort((left, right) =>
       (left.ministries?.name ?? "").localeCompare(right.ministries?.name ?? "") ||
@@ -87,8 +84,8 @@ function MemberForm({
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>(initialMember?.access_role ?? "member");
   const [groupLabel, setGroupLabel] = useState<GroupLabel | "">(initialMember?.group_label ?? "");
-  const [selected, setSelected] = useState<Record<string, PositionLevel>>(() =>
-    Object.fromEntries((initialMember?.member_positions ?? []).map(({ position_id, level }) => [position_id, level])),
+  const [selected, setSelected] = useState<string[]>(
+    () => (initialMember?.member_positions ?? []).map(({ position_id: id }) => id),
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -96,12 +93,7 @@ function MemberForm({
   const ministries = useMemo(() => groupByMinistry(positions), [positions]);
 
   function togglePosition(positionId: string, checked: boolean) {
-    setSelected((current) => {
-      const next = { ...current };
-      if (checked) next[positionId] = "regular";
-      else delete next[positionId];
-      return next;
-    });
+    setSelected((current) => checked ? [...current, positionId] : current.filter((id) => id !== positionId));
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -114,7 +106,7 @@ function MemberForm({
         ...(initialMember ? {} : { email: email.trim() }),
         access_role: role,
         group_label: groupLabel,
-        positions: Object.entries(selected).map(([position_id, level]) => ({ position_id, level })),
+        positions: selected.map((position_id) => ({ position_id })),
       });
     } catch (submitError) {
       setError(apiError(submitError));
@@ -166,7 +158,7 @@ function MemberForm({
       </fieldset>
       {initialMember && (
         <fieldset className="position-fieldset">
-          <legend>Positions and levels</legend>
+          <legend>Positions</legend>
           {Object.entries(ministries).map(([ministryId, ministry]) => (
             <div className="position-group" key={ministryId}>
               <h3>{ministry.name}</h3>
@@ -175,23 +167,11 @@ function MemberForm({
                   <label>
                     <input
                       type="checkbox"
-                      checked={Boolean(selected[position.id])}
+                      checked={selected.includes(position.id)}
                       onChange={(event) => togglePosition(position.id, event.target.checked)}
                     />
                     {position.name}
                   </label>
-                  {selected[position.id] && (
-                    <select
-                      aria-label={`${position.name} level`}
-                      value={selected[position.id]}
-                      onChange={(event) => setSelected((current) => ({
-                        ...current,
-                        [position.id]: event.target.value as PositionLevel,
-                      }))}
-                    >
-                      {levels.map((level) => <option key={level} value={level}>{level[0].toUpperCase() + level.slice(1)}</option>)}
-                    </select>
-                  )}
                 </div>
               ))}
             </div>
@@ -215,7 +195,7 @@ function PositionsList({ member }: { member: Member }) {
       {Object.values(grouped).map(({ name, items }) => (
         <div key={name}>
           <strong>{name}:</strong>{" "}
-          {items.map(({ name: positionName, level }) => `${positionName} (${level})`).join(", ")}
+          {items.map(({ name: positionName }) => positionName).join(", ")}
         </div>
       ))}
     </div>

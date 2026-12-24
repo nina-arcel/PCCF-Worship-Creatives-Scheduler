@@ -26,7 +26,7 @@ export async function loadSchedule(req: Request, monthId: string) {
     unwrap(req.db.from("ministries").select("*").order("sort_order").order("name")),
     unwrap(req.db.from("positions").select("*").order("sort_order").order("name")),
     unwrap(req.db.from("profiles").select("id, full_name, group_label").order("full_name")),
-    fetchAll<{ member_id: string; position_id: string; level: "regular" | "trainee" | "mentor" }>((from, to) =>
+    fetchAll<{ member_id: string; position_id: string }>((from, to) =>
       req.db.from("member_positions").select("*").order("member_id").order("position_id").range(from, to)),
     fetchAll<Schedule["availability"][number]>((from, to) =>
       req.db.from("leader_availability").select("*").eq("month_id", monthId)
@@ -50,8 +50,8 @@ export async function loadSchedule(req: Request, monthId: string) {
       }))) as Position[],
     members: profiles.map((profile) => ({
       ...profile,
-      positions: held.filter(({ member_id: id }) => id === profile.id)
-        .map(({ position_id, level }) => ({ position_id, level })),
+      position_ids: held.filter(({ member_id: id }) => id === profile.id)
+        .map(({ position_id: id }) => id),
     })) as Schedule["members"],
     availability,
     assignments,
@@ -158,7 +158,7 @@ export const assignmentsService = {
     }
     for (const memberId of memberIds) {
       const member = schedule.members.find(({ id }) => id === memberId);
-      if (!member?.positions.some(({ position_id: id }) => id === positionId)) {
+      if (!member?.position_ids.includes(positionId)) {
         throw httpError(400, "Only members who hold this position can be asked");
       }
       enforce(schedule, serviceId, positionId, memberId, reason);
