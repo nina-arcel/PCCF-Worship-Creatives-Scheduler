@@ -413,7 +413,6 @@ export default function Members({ currentUserId }: Props) {
                   <tr key={member.id}>
                     <th scope="row">
                       <span className="member-name">{member.full_name}</span>
-                      <span className="member-email">{member.email}</span>
                       {!member.has_signed_in && <span className="invite-status">Invitation pending</span>}
                     </th>
                     <td>
@@ -445,7 +444,6 @@ export default function Members({ currentUserId }: Props) {
                 <div className="member-card-heading">
                   <div>
                     <h2>{member.full_name}</h2>
-                    <p className="member-email">{member.email}</p>
                   </div>
                   {member.is_coordinator && <span className="coordinator-badge">Coordinator</span>}
                 </div>
