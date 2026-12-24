@@ -1,5 +1,7 @@
 import type { Request } from "express";
 import { fetchAll, httpError, unwrap, uuid } from "../shared/http.js";
+import { readMonth } from "../months/service.js";
+import { notifications } from "../notifications/service.js";
 import type { Service } from "../services/service.js";
 
 function list(value: unknown, name: string): Record<string, unknown>[] {
@@ -11,18 +13,36 @@ function list(value: unknown, name: string): Record<string, unknown>[] {
   return value;
 }
 
+/** Services in a published month where these answers take the member off the schedule. */
+async function servicesLosing(
+  req: Request, memberId: string, monthId: string, answers: Record<string, unknown>[],
+) {
+  const unavailable = answers.flatMap(({ status, service_id: id }) =>
+    status === "not_available" && typeof id === "string" ? [id] : []);
+  if (unavailable.length === 0) return [];
+  if ((await readMonth(req, monthId)).stage !== "published") return [];
+  const assignments = await unwrap(
+    req.db.from("assignments").select("*").eq("member_id", memberId)
+      .in("service_id", unavailable).in("status", ["assigned", "confirmed"]),
+  );
+  return [...new Set(assignments.map((item) => item.service_id as string))];
+}
+
 async function save(req: Request, memberId: string) {
   const answers = list(req.body?.answers, "Answers");
   if (answers.some(({ note }) => typeof note === "string" && note.length > 500)) {
     throw httpError(400, "Notes must be 500 characters or fewer");
   }
+  const monthId = uuid(req.body?.month_id, "Month");
+  const affected = await servicesLosing(req, memberId, monthId, answers);
   await unwrap(req.db.rpc("save_availability", {
     target_member_id: memberId,
-    target_month_id: uuid(req.body?.month_id, "Month"),
+    target_month_id: monthId,
     answers,
     practice: list(req.body?.practice, "Practice days"),
     event_practice: list(req.body?.event_practice, "Event practice"),
   }));
+  for (const serviceId of affected) await notifications.droppedOut(serviceId, memberId, req.user.id);
 }
 
 const servicesOf = (req: Request, monthId: string) => unwrap(

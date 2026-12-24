@@ -1,4 +1,5 @@
 import type { Request } from "express";
+import { notifications } from "../notifications/service.js";
 import { addDays, httpError, isoDate, timestamp, unwrap, uuid } from "../shared/http.js";
 
 const stages = ["collecting", "scheduling", "published", "closed"];
@@ -46,22 +47,34 @@ export const monthsService = {
     const changes: Record<string, unknown> = {};
     if ("availability_deadline" in (req.body ?? {})) {
       changes.availability_deadline = timestamp(req.body.availability_deadline, "Deadline");
+      // A new deadline gets its own missed-deadline email.
+      changes.deadline_notice_sent_at = null;
     }
     if (req.body?.dates_published === true) changes.dates_published = true;
     if (Object.keys(changes).length === 0) throw httpError(400, "Nothing to change");
-    return unwrap(req.db.from("months").update(changes).eq("id", month.id).select("*").single());
+    const updated = await unwrap(
+      req.db.from("months").update(changes).eq("id", month.id).select("*").single(),
+    ) as Month;
+    if (!month.dates_published && updated.dates_published) await notifications.datesPublished(updated);
+    return updated;
   },
 
-  changeStage(req: Request) {
+  async changeStage(req: Request) {
     const stage: unknown = req.body?.stage;
     if (typeof stage !== "string" || !stages.includes(stage)) {
       throw httpError(400, "Invalid month stage");
     }
     // Every stage after collecting relies on members being able to see the dates.
     const changes = stage === "collecting" ? { stage } : { stage, dates_published: true };
-    return unwrap(
-      req.db.from("months").update(changes).eq("id", uuid(req.params.id, "Month")).select("*").single(),
-    );
+    const month = await readMonth(req, req.params.id);
+    const updated = await unwrap(
+      req.db.from("months").update(changes).eq("id", month.id).select("*").single(),
+    ) as Month;
+    // Reopening a closed month is not news to members.
+    if (stage === "published" && month.stage !== "published" && month.stage !== "closed") {
+      await notifications.schedulePublished(updated);
+    }
+    return updated;
   },
 
   /** Records the practice agreed for one weekend's services (Saturday to Friday). */

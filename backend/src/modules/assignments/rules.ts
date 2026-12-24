@@ -145,6 +145,7 @@ export function serviceIssues(schedule: Schedule, serviceId: string): string[] {
     const answer = schedule.availability.find(
       (item) => item.member_id === memberId && item.service_id === serviceId,
     );
+    if (!answer) issues.push(`${names.get(memberId)} has not submitted availability for this date`);
     if (answer?.status === "not_available") issues.push(`${names.get(memberId)} is marked Not available`);
     const own = serving.filter((item) => item.member_id === memberId);
     own.forEach((first, index) => own.slice(index + 1).forEach((second) => {

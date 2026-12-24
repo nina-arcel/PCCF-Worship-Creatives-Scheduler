@@ -5,6 +5,7 @@ import { assignmentsService as service } from "./service.js";
 
 export const assignmentsRouter = Router();
 assignmentsRouter.get("/builder", requireLeader, handle(service.builder));
+assignmentsRouter.get("/attention", requireLeader, handle(service.attention));
 assignmentsRouter.get("/candidates", requireLeader, handle(service.candidates));
 assignmentsRouter.post("/", requireLeader, handle(service.create, 201));
 assignmentsRouter.delete("/:id", requireLeader, handle(service.remove));

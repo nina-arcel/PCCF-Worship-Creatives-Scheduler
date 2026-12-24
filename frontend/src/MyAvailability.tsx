@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api } from "./api";
 import AvailabilityForm from "./AvailabilityForm";
 import {
-  eventGroups, formatMoment, useAction, useLoad, useMonths, type AvailabilityData, type Month,
+  eventGroups, formatMoment, isPast, useAction, useLoad, useMonths, type AvailabilityData, type Month,
 } from "./lib";
 import { Empty, Messages, MonthPicker, PageHeading } from "./ui";
 
@@ -14,7 +14,7 @@ function DeadlinePrompt({ month, data, onConfirmed, onDecline }: {
   return (
     <section className="panel attention">
       <h2>The deadline has passed</h2>
-      <p>You haven't answered for this month, so your availability will be treated as open for every date. Is that right?</p>
+      <p>You haven't sent your availability for this month, and leaders can't assign you until you do. Are you available for every date?</p>
       <div className="row">
         <button type="button" className="primary-button" disabled={busy} onClick={() => void run(async () => {
           await api.put("/availability/me", {
@@ -38,7 +38,7 @@ function MonthAvailability({ month }: { month: Month }) {
   if (error) return <Messages error={error} />;
   if (!data) return <p role="status">Loading dates…</p>;
   const deadline = month.availability_deadline;
-  const overdue = deadline !== null && new Date(deadline) < new Date();
+  const overdue = isPast(deadline);
   return (
     <>
       {deadline && <p className="muted">{overdue ? "The deadline was" : "Please answer by"} {formatMoment(deadline)}. You can still update your answers at any time.</p>}
