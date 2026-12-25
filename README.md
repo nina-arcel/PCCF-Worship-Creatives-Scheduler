@@ -76,8 +76,11 @@ In Supabase **Authentication → URL Configuration**:
   The invitation endpoint appends `/set-password` to it. There, invited members
   enter their full name, choose their positions once and set a password.
 
-Supabase's built-in email service is limited to a few messages per hour. Set up
-custom SMTP before inviting the full team to avoid rate limits.
+Supabase's built-in email service sends only a couple of messages per hour for the
+whole project, counting invitations and password resets together. Before inviting
+the team, turn on custom SMTP in **Authentication → Emails → SMTP Settings** (the
+Gmail details below work there too), then check the hourly limit in
+**Authentication → Rate Limits**.
 
 ### Email notifications
 

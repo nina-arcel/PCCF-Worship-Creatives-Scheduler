@@ -338,3 +338,46 @@ test("a leftover sign-in account blocks an invitation only while it has a profil
     }
   }
 });
+
+test("a refused invitation email says why", async (t) => {
+  const names = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"];
+  const previous = names.map((name) => process.env[name]);
+  names.forEach((name) => { process.env[name] = "https://project.example"; });
+  t.after(() => names.forEach((name, index) => {
+    if (previous[index] === undefined) delete process.env[name];
+    else process.env[name] = previous[index];
+  }));
+  const cases = [
+    { refusal: { status: 429, code: "over_email_send_rate_limit" }, status: 429, message: /limit for invitation emails/ },
+    { refusal: { status: 429, code: "over_request_rate_limit" }, status: 429, message: /Too many requests/ },
+    { refusal: { status: 400, code: "email_address_not_authorized" }, status: 409, message: /custom SMTP/ },
+    { refusal: { status: 400, code: "email_address_invalid" }, status: 400, message: /Check the spelling/ },
+    { refusal: { status: 403, code: "not_admin" }, status: 502, message: /could not be sent \(not_admin\)/ },
+  ];
+  for (const { refusal, status, message } of cases) {
+    const service = createMembersService({
+      createAdminClient: () => ({
+        auth: { admin: { inviteUserByEmail: async () => ({ data: { user: null }, error: refusal }) } },
+      } as unknown as SupabaseClient),
+      createPublicClient: () => ({
+        auth: { resend: async () => ({ error: refusal }) },
+      } as unknown as SupabaseClient),
+      appUrl: () => "https://scheduler.example",
+    });
+    const pendingDb = {
+      from: () => ({
+        select() { return this; },
+        eq() { return this; },
+        single: async () => ({ data: { email: "pending@example.com", has_signed_in: false }, error: null }),
+      }),
+    };
+    for (const attempt of [
+      service.create(makeRequest(validInvite, { db: createInviteDb().db })),
+      service.resendInvite(makeRequest(null, { params: { id: userId }, db: pendingDb })),
+    ]) {
+      const error = await serviceError(attempt);
+      assert.equal(error.status, status);
+      assert.match(error.message, message);
+    }
+  }
+});

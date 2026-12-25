@@ -107,6 +107,24 @@ function isDuplicateAuthError(error: { message?: string; code?: string }) {
     detail.includes("email_exists");
 }
 
+/** Says why Supabase refused to send an invitation, where a leader can act on it. */
+function invitationError(error: { status?: number; code?: string }) {
+  if (error.code === "over_email_send_rate_limit") {
+    return memberError("The limit for invitation emails has been reached, so this one was not sent. Try again in an hour", 429, error);
+  }
+  if (error.status === 429) {
+    return memberError("Too many requests at once, so the invitation was not sent. Wait a few minutes and try again", 429, error);
+  }
+  if (error.code === "email_address_not_authorized") {
+    return memberError("Supabase can't email this address until custom SMTP is set up in its Authentication settings", 409, error);
+  }
+  if (error.code === "email_address_invalid") {
+    return memberError("This email address can't receive invitations. Check the spelling", 400, error);
+  }
+  // Not the person's own sign-in, so it must not look like a permission problem.
+  return memberError(`The invitation could not be sent${error.code ? ` (${error.code})` : ""}. Try again later`, 502, error);
+}
+
 /**
  * Removes a sign-in account that has no profile, which is left behind when a row
  * is deleted from the profiles table directly. It can't use the app, but Supabase
@@ -223,7 +241,7 @@ export function createMembersService(dependencies: MembersDependencies) {
         if (isDuplicateAuthError(inviteError)) {
           throw memberError("An account with this email already exists", 409);
         }
-        throw inviteError;
+        throw invitationError(inviteError);
       }
       if (!invited.user) throw new Error("The invitation did not create a user");
 
@@ -276,7 +294,7 @@ export function createMembersService(dependencies: MembersDependencies) {
         email: member.email,
         options: { emailRedirectTo: getRedirectUrl(dependencies.appUrl, "/set-password") },
       });
-      if (error) throw error;
+      if (error) throw invitationError(error);
       return { message: "Invitation email resent" };
     },
   };
