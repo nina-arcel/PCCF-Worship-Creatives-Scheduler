@@ -3,7 +3,19 @@ import { handle, httpError, text, unwrap, uuid } from "../shared/http.js";
 
 /** The signed-in person's own account, including the one-time setup after an invitation. */
 export const accountRouter = Router();
-accountRouter.get("/", (req, res) => res.json(req.user));
+accountRouter.get("/", handle(async (req) => {
+  // Signing in must keep working before 20261224100000_my_profile.sql has been run.
+  const { data } = await req.db.from("profiles").select("avatar_icon").eq("id", req.user.id).maybeSingle();
+  return { ...req.user, avatar_icon: data?.avatar_icon ?? null };
+}));
+
+accountRouter.put("/", handle(async (req) => {
+  const icon: unknown = req.body?.avatar_icon ?? null;
+  if (icon !== null && (typeof icon !== "string" || !/^[a-z-]{1,30}$/.test(icon))) {
+    throw httpError(400, "Profile icon is not valid");
+  }
+  await unwrap(req.db.rpc("update_my_profile", { new_name: text(req.body?.full_name, "Full name"), new_icon: icon }));
+}));
 
 accountRouter.get("/setup", handle(async (req) => {
   const [profile, held] = await Promise.all([

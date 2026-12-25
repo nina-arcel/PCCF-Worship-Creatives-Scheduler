@@ -9,6 +9,7 @@ import MonthCalendar from "./MonthCalendar";
 import MyAvailability from "./MyAvailability";
 import MySchedule from "./MySchedule";
 import NotificationBell from "./NotificationBell";
+import ProfileMenu from "./ProfileMenu";
 import ScheduleBuilder from "./ScheduleBuilder";
 import Settings from "./Settings";
 import TeamAvailability from "./TeamAvailability";
@@ -18,6 +19,7 @@ import { useTheme } from "./theme";
 type Profile = {
   full_name: string;
   access_role: "member" | "leader";
+  avatar_icon: string | null;
 };
 
 const memberPages = ["My Schedule", "My Availability", "Month Calendar"];
@@ -30,11 +32,6 @@ const leaderPages = [
   "Month Calendar",
   "Settings",
 ];
-
-const initials = (name: string) => {
-  const words = name.split(/[\s@.]+/).filter(Boolean);
-  return [words[0], words.length > 1 ? words[words.length - 1] : ""].map((word) => [...(word ?? "")][0] ?? "").join("").toUpperCase();
-};
 
 export default function App() {
   const { theme, toggle: toggleTheme } = useTheme();
@@ -153,7 +150,6 @@ export default function App() {
 
   const isLeader = profile.access_role === "leader";
   const pages = isLeader ? leaderPages : memberPages;
-  const displayName = profile.full_name || session.user.email || "";
   const nextTheme = theme === "dark" ? "light" : "dark";
 
   return (
@@ -166,13 +162,8 @@ export default function App() {
             {theme === "dark" ? <SunIcon /> : <MoonIcon />}
           </button>
           <NotificationBell onNavigate={setPage} />
-          <div className="person">
-            <span className="avatar" aria-hidden="true">{initials(displayName)}</span>
-            <span className="person-text">
-              <strong>{displayName}</strong>
-              <span>{isLeader ? "Leader" : "Member"}</span>
-            </span>
-          </div>
+          <ProfileMenu details={profile} email={session.user.email ?? ""} role={isLeader ? "Leader" : "Member"}
+            onSaved={(details) => setProfile({ ...profile, ...details })} />
           <button type="button" className="icon-button plain" onClick={signOut} aria-label="Sign out" title="Sign out">
             <SignOutIcon />
           </button>
@@ -193,7 +184,7 @@ export default function App() {
           {page === "Month Calendar" && <MonthCalendar isLeader={isLeader} />}
           {isLeader && page === "Members" && (
             <Members currentUserId={session.user.id} onOwnDetails={(details) => {
-              setProfile(details);
+              setProfile({ ...profile, ...details });
               if (details.access_role !== "leader") setPage("My Schedule");
             }} />
           )}

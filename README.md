@@ -24,6 +24,9 @@ they can no longer serve. Email notifications are optional.
 Closed months stay visible to leaders only. Role-combination rules and positions
 are edited in **Settings**.
 
+Selecting your name beside the bell opens your profile, where everyone can change
+their own name, profile icon and password.
+
 ## Requirements
 
 - Node.js 20 or newer and npm

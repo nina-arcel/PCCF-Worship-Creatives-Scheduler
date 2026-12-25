@@ -64,6 +64,20 @@ button[type="submit"]:disabled { cursor: not-allowed; opacity: .55; }
 .badge { position: absolute; top: -7px; right: -7px; min-width: 22px; height: 22px; padding: 0 4px; border: 2px solid var(--surface); border-radius: 999px; background: var(--danger-fill); color: var(--on-fill); font-size: 11px; font-weight: 750; line-height: 18px; text-align: center; }
 .person { display: flex; align-items: center; gap: 10px; margin-left: 4px; }
 .avatar { display: grid; width: 40px; height: 40px; flex: none; place-items: center; border-radius: 999px; background: var(--good-soft); color: var(--accent); font-size: 14px; font-weight: 750; }
+.person-button { padding: 4px 8px 4px 4px; border: 0; border-radius: 12px; background: transparent; color: inherit; text-align: left; }
+.person-button:hover { background: var(--accent-soft); }
+.profile { width: min(calc(100% - 24px), 520px); max-height: calc(100dvh - 24px); padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--text); }
+.profile::backdrop { background: #0009; }
+.profile h2 { margin: 0; font-size: 20px; }
+.profile h3 { margin: 0; font-size: 16px; }
+.profile form { margin-top: 16px; }
+.profile form + form { padding-top: 22px; border-top: 1px solid var(--line); }
+.profile .person { margin: 0; overflow-wrap: anywhere; }
+.avatar-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin: 8px 0 0; padding: 0; border: 0; }
+.avatar-choices legend { margin-bottom: 8px; padding: 0; font-size: 13px; font-weight: 650; }
+.avatar-choices button { display: grid; gap: 6px; padding: 10px 4px; justify-items: center; border: 2px solid transparent; border-radius: 12px; background: transparent; color: var(--text-soft); font-size: 12px; }
+.avatar-choices button:hover { background: var(--accent-soft); }
+.avatar-choices button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 650; }
 .person-text { display: grid; gap: 1px; line-height: 1.35; }
 .person-text strong { overflow: hidden; max-width: 220px; color: var(--text); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
 .person-text span { font-size: 12px; }
@@ -153,6 +167,7 @@ button[type="submit"]:disabled { cursor: not-allowed; opacity: .55; }
   .account { gap: 8px; font-size: 12px; }
   .person { margin: 0; }
   .person-text { display: none; }
+  .person-button { padding: 0; border-radius: 999px; }
   .bell-panel { position: fixed; top: 70px; right: 12px; left: 12px; width: auto; }
   .layout { display: flex; flex-direction: column; }
   .navigation { display: flex; gap: 4px; overflow-x: auto; padding: 10px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
