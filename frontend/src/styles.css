@@ -129,6 +129,7 @@ button[type="submit"]:disabled { cursor: not-allowed; opacity: .55; }
 .role-fieldset, .position-fieldset { min-width: 0; margin: 10px 0 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
 .role-fieldset legend, .position-fieldset legend { padding: 0 5px; font-size: 13px; font-weight: 700; }
 .role-fieldset p { margin: 0 0 7px; color: var(--muted); font-size: 12px; }
+.role-fieldset .warning { margin: 10px 0 0; color: var(--warn); font-size: 13px; }
 .role-fieldset select { min-width: 180px; }
 .position-fieldset { display: grid; gap: 14px; }
 .position-group h3 { margin: 0 0 8px; color: var(--accent-quiet); font-size: 13px; }
@@ -167,7 +168,7 @@ button[type="submit"]:disabled { cursor: not-allowed; opacity: .55; }
   .member-form { padding: 16px; }
 }
 
-@media (min-width: 701px) and (max-width: 950px) {
+@media (min-width: 701px) and (max-width: 1100px) {
   .member-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 

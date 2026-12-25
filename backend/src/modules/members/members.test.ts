@@ -265,17 +265,12 @@ test("invalid role, group, duplicate position, email, and position ID are reject
   }
 });
 
-test("a leader cannot change their own access role", async () => {
+test("a leader can change their own access role", async () => {
+  let saved: Record<string, unknown> | undefined;
   const db = {
-    from() {
-      return {
-        select() { return this; },
-        eq() { return this; },
-        single: async () => ({
-          data: { id: userId, access_role: "leader" },
-          error: null,
-        }),
-      };
+    rpc: async (_name: string, values: Record<string, unknown>) => {
+      saved = values;
+      return { data: { id: userId }, error: null };
     },
   };
   const service = createMembersService({
@@ -283,11 +278,11 @@ test("a leader cannot change their own access role", async () => {
     createPublicClient: () => ({} as SupabaseClient),
     appUrl: () => "https://scheduler.example",
   });
-  const error = await serviceError(service.update(makeRequest({
+  await service.update(makeRequest({
     ...validInvite,
     access_role: "member",
     positions: [],
-  }, { params: { id: userId }, userId, db })));
-  assert.equal(error.status, 403);
-  assert.match(error.message, /cannot change your own access role/i);
+  }, { params: { id: userId }, userId, db }));
+  assert.equal(saved?.target_member_id, userId);
+  assert.equal(saved?.member_access_role, "member");
 });

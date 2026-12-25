@@ -40,7 +40,10 @@ type MemberFormValues = {
   positions: { position_id: string }[];
 };
 
-type Props = { currentUserId: string };
+type Props = {
+  currentUserId: string;
+  onOwnDetails: (details: { full_name: string; access_role: Role }) => void;
+};
 
 const groupLabels: { value: GroupLabel | ""; label: string }[] = [
   { value: "", label: "None" },
@@ -80,7 +83,7 @@ function MemberForm({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const ownRoleLocked = Boolean(initialMember && initialMember.id === currentUserId);
+  const givingUpAccess = initialMember?.id === currentUserId && initialMember.access_role === "leader" && role === "member";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -130,16 +133,12 @@ function MemberForm({
       </select>
       <fieldset className="role-fieldset">
         <legend>Access role</legend>
-        {ownRoleLocked ? (
-          <>
-            <p>You cannot change your own access role.</p>
-            <span className="role-pill">{initialMember?.access_role === "leader" ? "Leader" : "Member"}</span>
-          </>
-        ) : (
-          <select aria-label="Access role" value={role} onChange={(event) => setRole(event.target.value as Role)}>
-            <option value="member">Member</option>
-            <option value="leader">Leader</option>
-          </select>
+        <select aria-label="Access role" value={role} onChange={(event) => setRole(event.target.value as Role)}>
+          <option value="member">Member</option>
+          <option value="leader">Leader</option>
+        </select>
+        {givingUpAccess && (
+          <p className="warning" role="alert">This is your own account. After saving, you will lose leader access, and only another leader can give it back.</p>
         )}
       </fieldset>
       {initialMember && (
@@ -172,7 +171,7 @@ function PositionsList({ member }: { member: Member }) {
   );
 }
 
-export default function Members({ currentUserId }: Props) {
+export default function Members({ currentUserId, onOwnDetails }: Props) {
   const [members, setMembers] = useState<Member[]>(() => savedCopy("/members") ?? []);
   const [positions, setPositions] = useState<Position[]>(() => savedCopy("/positions") ?? []);
   const [loading, setLoading] = useState(true);
@@ -254,6 +253,11 @@ export default function Members({ currentUserId }: Props) {
 
   async function updateMember(member: Member, values: MemberFormValues) {
     await api.put(`/members/${member.id}`, values);
+    if (member.id === currentUserId) {
+      onOwnDetails({ full_name: values.full_name, access_role: values.access_role });
+      // Someone who is no longer a leader can't load this page again.
+      if (values.access_role !== "leader") return;
+    }
     setSuccess(`${values.full_name}’s details were updated.`);
     setEditingMember(null);
     await loadData();

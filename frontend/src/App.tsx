@@ -191,7 +191,12 @@ export default function App() {
           {page === "My Schedule" && <MySchedule userId={session.user.id} isLeader={isLeader} onNavigate={setPage} />}
           {page === "My Availability" && <MyAvailability />}
           {page === "Month Calendar" && <MonthCalendar isLeader={isLeader} />}
-          {isLeader && page === "Members" && <Members currentUserId={session.user.id} />}
+          {isLeader && page === "Members" && (
+            <Members currentUserId={session.user.id} onOwnDetails={(details) => {
+              setProfile(details);
+              if (details.access_role !== "leader") setPage("My Schedule");
+            }} />
+          )}
           {isLeader && page === "Team Availability" && <TeamAvailability onNavigate={setPage} />}
           {isLeader && page === "Schedule Builder" && <ScheduleBuilder />}
           {isLeader && page === "Settings" && <Settings />}

@@ -213,15 +213,6 @@ export function createMembersService(dependencies: MembersDependencies) {
       const positions = validatePositionInputs(body.positions);
       await validatePositionIds(req, positions);
 
-      const { data: current, error: lookupError } = await req.db
-        .from("profiles")
-        .select("id, access_role")
-        .eq("id", req.params.id)
-        .single();
-      if (lookupError) throw lookupError;
-      if (req.user.id === req.params.id && fields.access_role !== current.access_role) {
-        throw memberError("You cannot change your own access role", 403);
-      }
       return updateMemberDetails(req, req.params.id, fields, positions);
     },
 
