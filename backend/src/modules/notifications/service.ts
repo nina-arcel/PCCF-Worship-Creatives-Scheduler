@@ -5,7 +5,7 @@ import type { Service } from "../services/service.js";
 import { fetchAll, httpError, unwrap } from "../shared/http.js";
 import { emailConfigured, explainMailError, mailProblems, sendEmail } from "./mailer.js";
 
-type Person = { id: string; full_name: string; email: string; access_role: string; has_signed_in: boolean };
+type Person = { id: string; full_name: string; email: string | null; access_role: string; has_signed_in: boolean };
 
 /**
  * Members can't read each other's email addresses, so notifications look
@@ -36,7 +36,8 @@ const compose = (...lines: (string | null)[]) =>
 const people = (db: SupabaseClient) => unwrap(
   db.from("profiles").select("id, full_name, email, access_role, has_signed_in").order("full_name"),
 ) as Promise<Person[]>;
-const emails = (list: Person[]) => list.map(({ email }) => email);
+// Deleted members have no email.
+const emails = (list: Person[]) => list.flatMap(({ email }) => email ?? []);
 // People who have not accepted their invitation can't sign in to act on these.
 const active = (list: Person[]) => list.filter((person) => person.has_signed_in);
 
@@ -80,7 +81,7 @@ async function checkSetup() {
     const db = adminClient();
     const everyone = await people(db);
     if (everyone.length === 0) throw new Error("The service role can't read profiles");
-    pending = everyone.filter((person) => !person.has_signed_in).map((person) => person.full_name || person.email);
+    pending = everyone.flatMap((person) => person.has_signed_in || !person.email ? [] : person.full_name || person.email);
     const { error } = await db.from("months").select("deadline_notice_sent_at").limit(1);
     if (error) problems.push("The database is missing an update. Run 20261224050000_deadline_notice.sql in Supabase");
   } catch (error) {

@@ -37,7 +37,8 @@ export type AvailabilityData = {
   event_practice: { member_id: string; event_group: string; status: "available" | "not_available" }[];
 };
 export type TeamAvailabilityData = AvailabilityData & {
-  members: { id: string; full_name: string; email: string }[];
+  /** A deleted member has no email; their name is still needed for past answers. */
+  members: { id: string; full_name: string; email: string | null }[];
 };
 
 export function apiError(error: unknown) {

@@ -18,10 +18,11 @@ function TeamMonth({ month }: { month: Month }) {
   if (error) return <Messages error={error} />;
   if (!data) return <p role="status">Loading answers…</p>;
 
-  const { members, services, answers } = data;
-  const nameOf = (id: string) => members.find((member) => member.id === id)?.full_name || "Unknown";
+  const { services, answers } = data;
+  const nameOf = (id: string) => data.members.find((member) => member.id === id)?.full_name || "Unknown";
   const byCell = new Map(answers.map((answer) => [`${answer.member_id}/${answer.service_id}`, answer]));
   const responded = new Set(answers.map(({ member_id: id }) => id));
+  const members = data.members.filter(({ id, email }) => email || responded.has(id));
   const missing = members.filter(({ id }) => !responded.has(id));
   const deadline = month.availability_deadline;
   const overdue = isPast(deadline);
@@ -100,7 +101,7 @@ function TeamMonth({ month }: { month: Month }) {
             {members.map((member) => (
               <tr key={member.id}>
                 <th scope="row">
-                  {closed ? member.full_name : (
+                  {closed || !member.email ? member.full_name : (
                     <button type="button" className="text-button" onClick={() => setEditingId(member.id)}>{member.full_name || member.email}</button>
                   )}
                   {late.has(member.id) && <span className="status late">Late</span>}

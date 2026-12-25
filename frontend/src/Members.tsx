@@ -179,6 +179,8 @@ export default function Members({ currentUserId, onOwnDetails }: Props) {
   const [success, setSuccess] = useState("");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<Member | null>(null);
+  const [deletingMember, setDeletingMember] = useState<Member | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [search, setSearch] = useState("");
   const [ministryFilter, setMinistryFilter] = useState("");
   const [positionFilter, setPositionFilter] = useState("");
@@ -263,6 +265,23 @@ export default function Members({ currentUserId, onOwnDetails }: Props) {
     await loadData();
   }
 
+  async function deleteMember(member: Member) {
+    setDeleting(true);
+    setLoadError("");
+    try {
+      const { data } = await api.delete<{ replacements_needed: number }>(`/members/${member.id}`);
+      const count = data.replacements_needed;
+      setDeletingMember(null);
+      await loadData();
+      setSuccess(`${member.full_name || member.email} was deleted.${count
+        ? ` ${count} upcoming service${count === 1 ? " needs" : "s need"} a replacement. Open Schedule Builder to find one.` : ""}`);
+    } catch (error) {
+      setLoadError(apiError(error));
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   async function resendInvite(member: Member) {
     setResendingId(member.id);
     setSuccess("");
@@ -288,6 +307,7 @@ export default function Members({ currentUserId, onOwnDetails }: Props) {
         <button className="primary-button" onClick={() => {
           setInviteOpen((open) => !open);
           setEditingMember(null);
+          setDeletingMember(null);
           setSuccess("");
         }}>
           {inviteOpen ? "Close invitation form" : "Invite member"}
@@ -296,6 +316,20 @@ export default function Members({ currentUserId, onOwnDetails }: Props) {
       {success && <p className="success-message" role="status">{success}</p>}
       {loadError && <p className="error" role="alert">{loadError}</p>}
       {inviteOpen && <MemberForm positions={positions} currentUserId={currentUserId} onSubmit={invite} onCancel={() => setInviteOpen(false)} />}
+      {deletingMember && (
+        <section className="panel delete-member" aria-labelledby="delete-member-title">
+          <h2 id="delete-member-title">Delete {deletingMember.full_name || deletingMember.email}?</h2>
+          <p>They will no longer be able to sign in. Their email, positions and upcoming availability are deleted.</p>
+          <p>Upcoming published roles will need a replacement. Past schedules keep their name.</p>
+          <p><strong>This can't be undone.</strong> To bring them back, invite them again.</p>
+          <div className="row">
+            <button type="button" className="danger-button" disabled={deleting} onClick={() => void deleteMember(deletingMember)}>
+              {deleting ? "Deleting…" : "Delete member"}
+            </button>
+            <button type="button" className="text-button" autoFocus disabled={deleting} onClick={() => setDeletingMember(null)}>Cancel</button>
+          </div>
+        </section>
+      )}
       {editingMember && (
         <MemberForm
           key={editingMember.id}
@@ -365,9 +399,19 @@ export default function Members({ currentUserId, onOwnDetails }: Props) {
                     <td className="member-actions">
                       <button className="text-button" disabled={loading} onClick={() => {
                         setEditingMember(member);
+                        setDeletingMember(null);
                         setInviteOpen(false);
                         setSuccess("");
                       }}>Edit</button>
+                      {member.id !== currentUserId && (
+                        <button className="text-button danger" disabled={loading || deleting} onClick={() => {
+                          setDeletingMember(member);
+                          setEditingMember(null);
+                          setInviteOpen(false);
+                          setSuccess("");
+                          setLoadError("");
+                        }}>Delete</button>
+                      )}
                       {!member.has_signed_in && (
                         <button className="text-button" disabled={resendingId === member.id} onClick={() => void resendInvite(member)}>
                           {resendingId === member.id ? "Sending…" : "Resend invite"}
@@ -396,9 +440,19 @@ export default function Members({ currentUserId, onOwnDetails }: Props) {
                 <div className="member-actions">
                   <button className="text-button" disabled={loading} onClick={() => {
                     setEditingMember(member);
+                    setDeletingMember(null);
                     setInviteOpen(false);
                     setSuccess("");
                   }}>Edit</button>
+                  {member.id !== currentUserId && (
+                    <button className="text-button danger" disabled={loading || deleting} onClick={() => {
+                      setDeletingMember(member);
+                      setEditingMember(null);
+                      setInviteOpen(false);
+                      setSuccess("");
+                      setLoadError("");
+                    }}>Delete</button>
+                  )}
                   {!member.has_signed_in && (
                     <button className="text-button" disabled={resendingId === member.id} onClick={() => void resendInvite(member)}>
                       {resendingId === member.id ? "Sending…" : "Resend invite"}

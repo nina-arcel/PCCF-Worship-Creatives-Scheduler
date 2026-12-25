@@ -58,7 +58,8 @@ are edited in **Settings**.
 6. Configure Supabase Auth URLs as described under [Supabase Auth settings](#supabase-auth-settings).
    New users receive the `member` role; configure initial leaders by
    updating their profiles through a trusted Supabase admin workflow. Leaders can then invite and manage the rest of the team from the
-   Members screen.
+   Members screen. Deleting a member there removes their account; past schedules
+   keep their name, and upcoming published roles need a replacement.
 
 ### Supabase Auth settings
 

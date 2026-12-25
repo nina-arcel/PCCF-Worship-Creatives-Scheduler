@@ -1,5 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Request } from "express";
+import { notifications } from "../notifications/service.js";
+import { unwrap, uuid } from "../shared/http.js";
 
 type AccessRole = "member" | "leader";
 type GroupLabel = "youth_band" | "jam";
@@ -129,6 +131,8 @@ export function createMembersService(dependencies: MembersDependencies) {
       const { data, error } = await req.db
         .from("profiles")
         .select(memberSelection)
+        // A deleted member stays only as a name in past schedules, without an email.
+        .not("email", "is", null)
         .order("full_name", { ascending: true });
       if (error) throw error;
       return data;
@@ -214,6 +218,13 @@ export function createMembersService(dependencies: MembersDependencies) {
       await validatePositionIds(req, positions);
 
       return updateMemberDetails(req, req.params.id, fields, positions);
+    },
+
+    async remove(req: Request) {
+      const id = uuid(req.params.id, "Member");
+      const services = await unwrap(req.db.rpc("delete_member", { target_member_id: id })) as string[];
+      services.forEach((serviceId) => notifications.droppedOut(serviceId, id, req.user.id));
+      return { replacements_needed: services.length };
     },
 
     async resendInvite(req: Request) {
