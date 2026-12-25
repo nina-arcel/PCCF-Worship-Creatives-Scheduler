@@ -64,6 +64,7 @@ export default function Settings() {
   const positions = useLoad<Position[]>("/positions");
   const action = useAction();
   const email = useAction();
+  const setup = useLoad<{ problems: string[]; pending: string[] }>("/notifications/status");
   return (
     <section className="screen">
       <PageHeading eyebrow="LEADER SPACE" title="Settings" />
@@ -89,7 +90,17 @@ export default function Settings() {
       </section>
       <section className="panel">
         <h2>Email notifications</h2>
-        <p className="muted">Send yourself a test to check that email is set up.</p>
+        {!setup.data && !setup.error && <p role="status">Checking the email setup…</p>}
+        <Messages error={setup.error} />
+        {setup.data && (setup.data.problems.length > 0 ? (
+          <div className="notice">
+            <strong>Fix these, then redeploy in Vercel:</strong>
+            <ul>{setup.data.problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>
+          </div>
+        ) : <p>All email settings are filled in. Send yourself a test to check that they work.</p>)}
+        {setup.data && setup.data.pending.length > 0 && (
+          <p className="muted">Not emailed about new dates, schedules or reminders until they accept their invitation: {setup.data.pending.join(", ")}</p>
+        )}
         <button type="button" className="secondary-button" disabled={email.busy}
           onClick={() => void email.run(() => api.post("/notifications/test"), "Test email sent. Check your inbox and spam folder.")}>
           {email.busy ? "Sending…" : "Send a test email"}

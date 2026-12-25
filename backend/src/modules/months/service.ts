@@ -55,7 +55,7 @@ export const monthsService = {
     const updated = await unwrap(
       req.db.from("months").update(changes).eq("id", month.id).select("*").single(),
     ) as Month;
-    if (!month.dates_published && updated.dates_published) await notifications.datesPublished(updated);
+    if (!month.dates_published && updated.dates_published) notifications.datesPublished(updated);
     return updated;
   },
 
@@ -72,7 +72,7 @@ export const monthsService = {
     ) as Month;
     // Reopening a closed month is not news to members.
     if (stage === "published" && month.stage !== "published" && month.stage !== "closed") {
-      await notifications.schedulePublished(updated);
+      notifications.schedulePublished(updated);
     }
     return updated;
   },

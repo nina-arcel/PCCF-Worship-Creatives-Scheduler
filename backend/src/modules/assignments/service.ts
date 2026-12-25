@@ -162,7 +162,7 @@ export const assignmentsService = {
       replaces_assignment_id: req.body.replaces_assignment_id
         ? uuid(req.body.replaces_assignment_id, "Assignment") : null,
     }));
-    await notifications.assignmentChanged("assigned", serviceId, positionId, memberId);
+    notifications.assignmentChanged("assigned", serviceId, positionId, memberId);
     return created;
   },
 
@@ -172,7 +172,7 @@ export const assignmentsService = {
     await scheduleMonthEditable(req, assignment.service_id);
     await unwrap(req.db.from("assignments").delete().eq("id", id));
     if (["assigned", "confirmed"].includes(assignment.status)) {
-      await notifications.assignmentChanged(
+      notifications.assignmentChanged(
         "removed", assignment.service_id, assignment.position_id, assignment.member_id,
       );
     }
@@ -191,7 +191,7 @@ export const assignmentsService = {
       target_assignment_id: id,
       reason: optionalText(req.body?.reason, "Reason"),
     }));
-    if (assignment) await notifications.droppedOut(assignment.service_id, assignment.member_id, req.user.id);
+    if (assignment) notifications.droppedOut(assignment.service_id, assignment.member_id, req.user.id);
   },
 
   /** Asks one or more members to take a slot. */
@@ -223,7 +223,7 @@ export const assignmentsService = {
       assignment_id: assignmentId,
       override_reason: reason,
     }))).select("*"));
-    await notifications.asked(serviceId, positionId, memberIds);
+    notifications.asked(serviceId, positionId, memberIds);
     return created;
   },
 
@@ -243,7 +243,7 @@ export const assignmentsService = {
       replaces_assignment_id: request.assignment_id,
       accepted_request_id: request.id,
     }));
-    await notifications.assignmentChanged("confirmed", serviceId, positionId, memberId);
+    notifications.assignmentChanged("confirmed", serviceId, positionId, memberId);
     return created;
   },
 
@@ -262,7 +262,7 @@ export const assignmentsService = {
     const request = await unwrap(
       req.db.from("slot_requests").select("*").eq("id", id).single(),
     ) as SlotRequest;
-    await notifications.answered(
+    notifications.answered(
       req.body.accept ? "accepted" : "declined",
       request.service_id, request.position_id, req.user.id, status === "completed",
     );
@@ -276,7 +276,7 @@ export const assignmentsService = {
       req.db.from("slot_requests").select("*").eq("assignment_id", assignmentId)
         .eq("member_id", req.user.id).eq("status", "accepted").single(),
     ) as SlotRequest;
-    await notifications.answered("volunteered", request.service_id, request.position_id, req.user.id);
+    notifications.answered("volunteered", request.service_id, request.position_id, req.user.id);
   },
 };
 

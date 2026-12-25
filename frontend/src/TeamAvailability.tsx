@@ -11,7 +11,7 @@ const marks = { available: "✓", not_available: "✕" };
 const names = { available: "Available", not_available: "Not available" };
 
 function TeamMonth({ month }: { month: Month }) {
-  const { data, error, reload } = useLoad<TeamAvailabilityData>(`/availability/team?month_id=${month.id}`);
+  const { data, stale, error, reload } = useLoad<TeamAvailabilityData>(`/availability/team?month_id=${month.id}`);
   const [editingId, setEditingId] = useState("");
   const reminding = useAction();
   const [reminded, setReminded] = useState(0);
@@ -40,6 +40,7 @@ function TeamMonth({ month }: { month: Month }) {
     window.location.origin,
   ].join("\n");
 
+  if (editing && stale) return <p role="status">Loading answers…</p>;
   if (editing) {
     return (
       <>

@@ -42,7 +42,7 @@ async function save(req: Request, memberId: string) {
     practice: list(req.body?.practice, "Practice days"),
     event_practice: list(req.body?.event_practice, "Event practice"),
   }));
-  for (const serviceId of affected) await notifications.droppedOut(serviceId, memberId, req.user.id);
+  for (const serviceId of affected) notifications.droppedOut(serviceId, memberId, req.user.id);
 }
 
 const servicesOf = (req: Request, monthId: string) => unwrap(

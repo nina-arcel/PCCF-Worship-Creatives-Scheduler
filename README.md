@@ -108,7 +108,10 @@ To use a Gmail account, turn on 2-Step Verification, create an
 | `APP_TIME_ZONE` | time zone for dates in emails; defaults to `Asia/Manila` |
 | `CRON_SECRET` | any long random text; protects the daily deadline check |
 
-Redeploy after changing them, then use **Settings → Send a test email**. The
+Redeploy after changing them. **Settings → Email notifications** lists anything
+still missing; then use **Send a test email** there. The API runs in Tokyo
+(`regions` in `vercel.json`) because the Supabase project is there; keep the two
+together, or every click gets slower. The
 daily check is the cron job in `vercel.json`, at 00:00 UTC (8 AM in Manila).
 
 ## Checks

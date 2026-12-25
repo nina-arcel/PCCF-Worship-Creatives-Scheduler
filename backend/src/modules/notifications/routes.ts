@@ -12,6 +12,7 @@ notificationsRouter.post("/remind", handle(async (req) => {
   if (!month.dates_published) throw httpError(409, "Publish the dates before sending a reminder");
   return notifications.remind(month);
 }));
+notificationsRouter.get("/status", handle(() => notifications.status()));
 notificationsRouter.post("/test", handle(async (req) => {
   if (!req.user.email) throw httpError(400, "Your account has no email address");
   await notifications.test(req.user.email);

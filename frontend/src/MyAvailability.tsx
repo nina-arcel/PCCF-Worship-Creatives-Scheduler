@@ -32,7 +32,7 @@ function DeadlinePrompt({ month, data, onConfirmed, onDecline }: {
 }
 
 function MonthAvailability({ month }: { month: Month }) {
-  const { data, error, reload } = useLoad<AvailabilityData>(`/availability/me?month_id=${month.id}`);
+  const { data, error, reload } = useLoad<AvailabilityData>(`/availability/me?month_id=${month.id}`, { fresh: true });
   const [declined, setDeclined] = useState(false);
   const [version, setVersion] = useState(0);
   if (error) return <Messages error={error} />;

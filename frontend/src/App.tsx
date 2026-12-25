@@ -2,7 +2,7 @@ import axios from "axios";
 import { FormEvent, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { ForgotPasswordPage, SetPasswordPage } from "./AccountPages";
-import { api } from "./api";
+import { api, clearSaved } from "./api";
 import Members from "./Members";
 import MonthCalendar from "./MonthCalendar";
 import MyAvailability from "./MyAvailability";
@@ -54,6 +54,7 @@ export default function App() {
   // different person resets the app. Otherwise unsaved answers would be lost.
   const userId = session?.user.id;
   useEffect(() => {
+    clearSaved();
     setProfile(null);
     setPage("My Schedule");
     if (!userId) return;

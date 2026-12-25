@@ -40,7 +40,7 @@ const statusNames = {
 function CandidatePanel({ service, position, replacing, onDone, onClose }: {
   service: Service; position: Position; replacing: Assignment | null; onDone: () => void; onClose: () => void;
 }) {
-  const { data, error } = useLoad<Candidate[]>(`/assignments/candidates?service_id=${service.id}&position_id=${position.id}`);
+  const { data, error } = useLoad<Candidate[]>(`/assignments/candidates?service_id=${service.id}&position_id=${position.id}`, { fresh: true });
   const [asked, setAsked] = useState<string[]>([]);
   const [reason, setReason] = useState("");
   const action = useAction();
@@ -74,7 +74,7 @@ function CandidatePanel({ service, position, replacing, onDone, onClose }: {
         const inGroup = candidates.filter((candidate) => candidate.group === group);
         if (inGroup.length === 0) return null;
         return (
-          <div key={group}>
+          <div key={group} className={`candidate-group ${group}`}>
             <h4>{groupNames[group]}</h4>
             <ul className="plain-list">
               {inGroup.map((candidate) => {

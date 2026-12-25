@@ -1,8 +1,9 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { waitUntil } from "@vercel/functions";
 import type { Month } from "../months/service.js";
 import type { Service } from "../services/service.js";
 import { fetchAll, httpError, unwrap } from "../shared/http.js";
-import { emailConfigured, sendEmail } from "./mailer.js";
+import { emailConfigured, explainMailError, mailProblems, sendEmail } from "./mailer.js";
 
 type Person = { id: string; full_name: string; email: string; access_role: string; has_signed_in: boolean };
 
@@ -54,16 +55,41 @@ async function slot(db: SupabaseClient, serviceId: string, positionId?: string) 
 }
 
 /**
- * Sends a notification for something that has already been saved. A mail problem
- * is logged and never undoes or fails the change itself.
+ * Sends a notification for something that has already been saved. It runs after
+ * the response, so nobody waits for the mail server, and a mail problem is
+ * logged and never undoes or fails the change itself.
  */
-async function notify(send: (db: SupabaseClient) => Promise<void>) {
+function notify(send: (db: SupabaseClient) => Promise<void>) {
   if (!emailConfigured()) return;
+  const sending = (async () => {
+    try {
+      await send(adminClient());
+    } catch (error) {
+      console.error("Notification email failed", error);
+    }
+  })();
+  // Keeps the serverless function alive until the email is sent.
+  waitUntil(sending);
+}
+
+/** Everything that would stop notifications, and who they can't reach yet. */
+async function checkSetup() {
+  const problems = mailProblems();
+  let pending: string[] = [];
   try {
-    await send(adminClient());
+    const db = adminClient();
+    const everyone = await people(db);
+    if (everyone.length === 0) throw new Error("The service role can't read profiles");
+    pending = everyone.filter((person) => !person.has_signed_in).map((person) => person.full_name || person.email);
+    const { error } = await db.from("months").select("deadline_notice_sent_at").limit(1);
+    if (error) problems.push("The database is missing an update. Run 20261224050000_deadline_notice.sql in Supabase");
   } catch (error) {
-    console.error("Notification email failed", error);
+    console.error("Email recipients could not be read", error);
+    problems.push("Member emails can't be read. Check SUPABASE_SERVICE_ROLE_KEY");
   }
+  if (!process.env.APP_URL) problems.push("APP_URL is missing, so emails have no link to the app");
+  if (!process.env.CRON_SECRET) problems.push("CRON_SECRET is missing, so the daily missed-deadline email is off");
+  return { problems, pending };
 }
 
 async function membersWithoutAnswers(db: SupabaseClient, month: Month) {
@@ -181,10 +207,12 @@ export const notifications = {
       });
     } catch (error) {
       console.error("Reminder email failed", error);
-      throw httpError(502, "The reminder could not be sent. Check the email settings");
+      throw httpError(502, explainMailError(error));
     }
     return { sent: missing.length };
   },
+
+  status: checkSetup,
 
   async test(email: string) {
     if (!emailConfigured()) throw httpError(503, "Email is not set up yet");
@@ -192,7 +220,7 @@ export const notifications = {
       await sendEmail({ to: [email], subject: "Test email", text: compose("Email notifications are working.") });
     } catch (error) {
       console.error("Test email failed", error);
-      throw httpError(502, "The email could not be sent. Check the email settings");
+      throw httpError(502, explainMailError(error));
     }
   },
 

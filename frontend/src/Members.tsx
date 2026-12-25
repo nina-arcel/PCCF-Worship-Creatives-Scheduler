@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { api } from "./api";
+import { api, load, savedCopy } from "./api";
 import { apiError } from "./lib";
 
 type Role = "member" | "leader";
@@ -203,8 +203,8 @@ function PositionsList({ member }: { member: Member }) {
 }
 
 export default function Members({ currentUserId }: Props) {
-  const [members, setMembers] = useState<Member[]>([]);
-  const [positions, setPositions] = useState<Position[]>([]);
+  const [members, setMembers] = useState<Member[]>(() => savedCopy("/members") ?? []);
+  const [positions, setPositions] = useState<Position[]>(() => savedCopy("/positions") ?? []);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [success, setSuccess] = useState("");
@@ -220,12 +220,12 @@ export default function Members({ currentUserId }: Props) {
     setLoading(true);
     setLoadError("");
     try {
-      const [memberResponse, positionResponse] = await Promise.all([
-        api.get<Member[]>("/members"),
-        api.get<Position[]>("/positions"),
+      const [loadedMembers, loadedPositions] = await Promise.all([
+        load<Member[]>("/members"),
+        load<Position[]>("/positions"),
       ]);
-      setMembers(memberResponse.data);
-      setPositions(positionResponse.data);
+      setMembers(loadedMembers);
+      setPositions(loadedPositions);
       return true;
     } catch (error) {
       if (showError) setLoadError(apiError(error));
@@ -364,7 +364,7 @@ export default function Members({ currentUserId }: Props) {
           </select>
         </label>
       </div>
-      {loading ? <p role="status">Loading members…</p> : filteredMembers.length === 0 ? (
+      {loading && members.length === 0 ? <p role="status">Loading members…</p> : filteredMembers.length === 0 ? (
         <div className="members-empty">
           <h2>{members.length ? "No members match these filters" : "No members yet"}</h2>
           <p>{members.length ? "Try changing your search or filters." : "Invite your first team member to get started."}</p>
@@ -389,7 +389,7 @@ export default function Members({ currentUserId }: Props) {
                     <td>{groupLabels.find(({ value }) => value === member.group_label)?.label ?? "None"}</td>
                     <td><PositionsList member={member} /></td>
                     <td className="member-actions">
-                      <button className="text-button" onClick={() => {
+                      <button className="text-button" disabled={loading} onClick={() => {
                         setEditingMember(member);
                         setInviteOpen(false);
                         setSuccess("");
@@ -420,7 +420,7 @@ export default function Members({ currentUserId }: Props) {
                 </dl>
                 <div><span className="mobile-label">Positions</span><PositionsList member={member} /></div>
                 <div className="member-actions">
-                  <button className="text-button" onClick={() => {
+                  <button className="text-button" disabled={loading} onClick={() => {
                     setEditingMember(member);
                     setInviteOpen(false);
                     setSuccess("");

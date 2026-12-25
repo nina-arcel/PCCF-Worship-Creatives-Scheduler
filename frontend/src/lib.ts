@@ -1,6 +1,6 @@
 import axios from "axios";
 import { useCallback, useEffect, useState } from "react";
-import { api } from "./api";
+import { load, savedCopy } from "./api";
 
 export type Stage = "collecting" | "scheduling" | "published" | "closed";
 export type Month = {
@@ -47,8 +47,12 @@ export function apiError(error: unknown) {
   return "The request could not be completed. Try again.";
 }
 
-/** Loads a URL and keeps showing the last data while reloading it. */
-export function useLoad<T>(url: string | null) {
+/**
+ * Loads a URL and keeps showing the last data while reloading it. `stale` means
+ * the data is a saved copy whose fresh version is still loading. Forms must not
+ * start from one, or saving could undo newer answers: use `fresh` or check `stale`.
+ */
+export function useLoad<T>(url: string | null, { fresh = false } = {}) {
   const [state, setState] = useState<{ url: string | null; data: T | null; error: string }>(
     { url: null, data: null, error: "" },
   );
@@ -56,14 +60,20 @@ export function useLoad<T>(url: string | null) {
   useEffect(() => {
     if (!url) return;
     let active = true;
-    api.get<T>(url)
-      .then(({ data }) => { if (active) setState({ url, data, error: "" }); })
+    load<T>(url)
+      .then((data) => { if (active) setState({ url, data, error: "" }); })
       .catch((error: unknown) => { if (active) setState({ url, data: null, error: apiError(error) }); });
     return () => { active = false; };
   }, [url, version]);
   const reload = useCallback(() => setVersion((current) => current + 1), []);
   const current = state.url === url;
-  return { data: current ? state.data : null, error: current ? state.error : "", reload };
+  const copy = current || fresh || !url ? undefined : savedCopy<T>(url);
+  return {
+    data: current ? state.data : copy ?? null,
+    stale: copy !== undefined,
+    error: current ? state.error : "",
+    reload,
+  };
 }
 
 /** Runs a change, tracking whether it is busy and what to tell the person. */
