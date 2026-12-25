@@ -107,6 +107,30 @@ function isDuplicateAuthError(error: { message?: string; code?: string }) {
     detail.includes("email_exists");
 }
 
+/**
+ * Removes a sign-in account that has no profile, which is left behind when a row
+ * is deleted from the profiles table directly. It can't use the app, but Supabase
+ * refuses to invite its email again. Returns whether one was removed.
+ */
+async function removeLeftoverAccount(req: Request, admin: SupabaseClient, email: string) {
+  const perPage = 1000;
+  for (let page = 1; ; page += 1) {
+    const { data: { users }, error } = await admin.auth.admin.listUsers({ page, perPage });
+    if (error) throw error;
+    const account = users.find((user) => user.email?.toLowerCase() === email);
+    if (account) {
+      const { data: profile, error: profileError } = await req.db
+        .from("profiles").select("id").eq("id", account.id).maybeSingle();
+      if (profileError) throw profileError;
+      if (profile) return false;
+      const { error: deleteError } = await admin.auth.admin.deleteUser(account.id);
+      if (deleteError) throw deleteError;
+      return true;
+    }
+    if (users.length < perPage) return false;
+  }
+}
+
 async function updateMemberDetails(
   req: Request,
   memberId: string,
@@ -186,10 +210,15 @@ export function createMembersService(dependencies: MembersDependencies) {
         getRequiredSetting("SUPABASE_URL"),
         getRequiredSetting("SUPABASE_SERVICE_ROLE_KEY"),
       );
-      const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
+      const redirectTo = getRedirectUrl(dependencies.appUrl, "/set-password");
+      const sendInvite = () => admin.auth.admin.inviteUserByEmail(email, {
         data: { full_name: fields.full_name },
-        redirectTo: getRedirectUrl(dependencies.appUrl, "/set-password"),
+        redirectTo,
       });
+      let { data: invited, error: inviteError } = await sendInvite();
+      if (inviteError && isDuplicateAuthError(inviteError) && await removeLeftoverAccount(req, admin, email)) {
+        ({ data: invited, error: inviteError } = await sendInvite());
+      }
       if (inviteError) {
         if (isDuplicateAuthError(inviteError)) {
           throw memberError("An account with this email already exists", 409);

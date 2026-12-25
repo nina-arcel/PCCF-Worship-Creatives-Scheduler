@@ -286,3 +286,55 @@ test("a leader can change their own access role", async () => {
   assert.equal(saved?.target_member_id, userId);
   assert.equal(saved?.member_access_role, "member");
 });
+
+test("a leftover sign-in account blocks an invitation only while it has a profile", async (t) => {
+  const previousUrl = process.env.SUPABASE_URL;
+  const previousKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.SUPABASE_URL = "https://project.example";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-key";
+  t.after(() => {
+    if (previousUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = previousUrl;
+    if (previousKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = previousKey;
+  });
+  for (const hasProfile of [false, true]) {
+    let accountExists = true;
+    const deleted: string[] = [];
+    const { db } = createInviteDb();
+    const from = db.from;
+    db.from = (table: string) => {
+      const query = from(table);
+      let column = "";
+      return {
+        ...query,
+        eq(name?: string) { column = name ?? ""; return this; },
+        maybeSingle: async () => ({ data: column === "id" && hasProfile ? { id: "old-account" } : null, error: null }),
+      } as ReturnType<typeof from>;
+    };
+    const service = createMembersService({
+      createAdminClient: () => ({
+        auth: { admin: {
+          inviteUserByEmail: async () => accountExists
+            ? { data: { user: null }, error: { code: "email_exists", message: "already been registered" } }
+            : { data: { user: { id: userId } }, error: null },
+          listUsers: async () => ({
+            data: { users: [{ id: "someone-else", email: "x@example.com" }, { id: "old-account", email: "New.Member@example.com" }] },
+            error: null,
+          }),
+          deleteUser: async (id: string) => { deleted.push(id); accountExists = false; return { error: null }; },
+        } },
+      } as unknown as SupabaseClient),
+      createPublicClient: () => ({} as SupabaseClient),
+      appUrl: () => "https://scheduler.example",
+    });
+    const invitation = service.create(makeRequest(validInvite, { db }));
+    if (hasProfile) {
+      assert.equal((await serviceError(invitation)).status, 409);
+      assert.deepEqual(deleted, []);
+    } else {
+      assert.equal((await invitation as { invitation_sent: boolean }).invitation_sent, true);
+      assert.deepEqual(deleted, ["old-account"]);
+    }
+  }
+});

@@ -1,4 +1,6 @@
-import { FormEvent, useEffect, useState } from "react";
+import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
+import axios from "axios";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "./api";
 import { apiError } from "./lib";
@@ -20,21 +22,26 @@ function AuthCard({ children, wide = false }: { children: ReactNode; wide?: bool
 function useAuthSession() {
   const [ready, setReady] = useState(false);
   const [hasSession, setHasSession] = useState(false);
+  // The sign-in from the emailed link. The browser's saved copy can disappear or
+  // be replaced from another tab while this page is open.
+  const linkSession = useRef<Session | null>(null);
 
   useEffect(() => {
     let active = true;
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!active) return;
+    const remember = (session: Session | null) => {
+      if (session && (!linkSession.current || linkSession.current.user.id === session.user.id)) {
+        linkSession.current = session;
+      }
       setHasSession(Boolean(session));
       setReady(true);
+    };
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (active) remember(session);
     }).catch(() => {
       if (active) setReady(true);
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active) {
-        setHasSession(Boolean(session));
-        setReady(true);
-      }
+      if (active) remember(session);
     });
     return () => {
       active = false;
@@ -42,7 +49,19 @@ function useAuthSession() {
     };
   }, []);
 
-  return { ready, hasSession };
+  /** Makes sure changes are saved for the person the link was sent to. */
+  async function restore(): Promise<"ready" | "expired" | "offline"> {
+    const link = linkSession.current;
+    if (!link) return "expired";
+    const { data: { session }, error } = await supabase.auth.getSession();
+    if (session?.user.id === link.user.id) return "ready";
+    if (error && isAuthRetryableFetchError(error)) return "offline";
+    const { error: restoreError } = await supabase.auth.setSession(link);
+    if (!restoreError) return "ready";
+    return isAuthRetryableFetchError(restoreError) ? "offline" : "expired";
+  }
+
+  return { ready, hasSession, restore };
 }
 
 type Setup = { pending: boolean; full_name: string; position_ids: string[] };
@@ -53,7 +72,8 @@ type Setup = { pending: boolean; full_name: string; position_ids: string[] };
  * because their invitation had expired.
  */
 export function SetPasswordPage({ recovery = false }: { recovery?: boolean }) {
-  const { ready, hasSession } = useAuthSession();
+  const { ready, hasSession, restore } = useAuthSession();
+  const [expired, setExpired] = useState(false);
   const [setup, setSetup] = useState<{ pending: boolean; positions: PositionOption[] } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [loadError, setLoadError] = useState("");
@@ -95,13 +115,21 @@ export function SetPasswordPage({ recovery = false }: { recovery?: boolean }) {
       return;
     }
     setSaving(true);
+    const signIn = await restore();
+    if (signIn !== "ready") {
+      setSaving(false);
+      if (signIn === "expired") setExpired(true);
+      else setError("We couldn't reach the server. Check your connection and try again.");
+      return;
+    }
     if (setup?.pending) {
       try {
         await api.put("/me/setup", { full_name: fullName.trim(), position_ids: selected });
         // Saved once only. If the password is refused, just that part is left.
         setSetup({ ...setup, pending: false });
       } catch (setupError) {
-        setError(apiError(setupError));
+        if (axios.isAxiosError(setupError) && setupError.response?.status === 401) setExpired(true);
+        else setError(apiError(setupError));
         setSaving(false);
         return;
       }
@@ -109,7 +137,8 @@ export function SetPasswordPage({ recovery = false }: { recovery?: boolean }) {
     const { error: updateError } = await supabase.auth.updateUser({ password });
     setSaving(false);
     if (updateError) {
-      setError(updateError.message);
+      if (updateError.status === 401 || updateError.status === 403 || updateError.name === "AuthSessionMissingError") setExpired(true);
+      else setError(updateError.message);
       return;
     }
     window.location.replace("/");
@@ -130,12 +159,14 @@ export function SetPasswordPage({ recovery = false }: { recovery?: boolean }) {
   }
 
   return (
-    <AuthCard wide={pending}>
+    <AuthCard wide={pending && !expired}>
       <h1>{pending ? "Set up your account" : recovery ? "Reset your password" : "Set your password"}</h1>
-      <p className="muted">{pending
+      <p className="muted">{expired
+        ? "Your password was not saved."
+        : pending
         ? "Enter your full name, choose your positions and set a password to finish joining your team."
         : "Choose a new password for your account."}</p>
-      {hasSession ? (
+      {hasSession && !expired ? (
         <form onSubmit={submit}>
           {pending && (
             <>
