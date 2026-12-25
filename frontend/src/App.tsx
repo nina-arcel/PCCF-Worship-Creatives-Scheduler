@@ -3,14 +3,17 @@ import { FormEvent, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { ForgotPasswordPage, SetPasswordPage } from "./AccountPages";
 import { api, clearSaved } from "./api";
+import { MoonIcon, SignOutIcon, SunIcon } from "./icons";
 import Members from "./Members";
 import MonthCalendar from "./MonthCalendar";
 import MyAvailability from "./MyAvailability";
 import MySchedule from "./MySchedule";
+import NotificationBell from "./NotificationBell";
 import ScheduleBuilder from "./ScheduleBuilder";
 import Settings from "./Settings";
 import TeamAvailability from "./TeamAvailability";
 import { isSupabaseConfigured, supabase } from "./supabase";
+import { useTheme } from "./theme";
 
 type Profile = {
   full_name: string;
@@ -28,7 +31,13 @@ const leaderPages = [
   "Settings",
 ];
 
+const initials = (name: string) => {
+  const words = name.split(/[\s@.]+/).filter(Boolean);
+  return [words[0], words.length > 1 ? words[words.length - 1] : ""].map((word) => [...(word ?? "")][0] ?? "").join("").toUpperCase();
+};
+
 export default function App() {
+  const { theme, toggle: toggleTheme } = useTheme();
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [page, setPage] = useState("My Schedule");
@@ -144,14 +153,29 @@ export default function App() {
 
   const isLeader = profile.access_role === "leader";
   const pages = isLeader ? leaderPages : memberPages;
+  const displayName = profile.full_name || session.user.email || "";
+  const nextTheme = theme === "dark" ? "light" : "dark";
 
   return (
     <div className="app-shell">
       <header className="topbar">
         <a className="wordmark" href="/" aria-label="PCCF Scheduler home">PCCF <span>Scheduler</span></a>
         <div className="account">
-          <span>{profile.full_name || session.user.email}</span>
-          <button className="text-button" onClick={signOut}>Sign out</button>
+          <button type="button" className="icon-button" onClick={toggleTheme}
+            aria-label={`Switch to ${nextTheme} mode`} title={`Switch to ${nextTheme} mode`}>
+            {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+          </button>
+          <NotificationBell onNavigate={setPage} />
+          <div className="person">
+            <span className="avatar" aria-hidden="true">{initials(displayName)}</span>
+            <span className="person-text">
+              <strong>{displayName}</strong>
+              <span>{isLeader ? "Leader" : "Member"}</span>
+            </span>
+          </div>
+          <button type="button" className="icon-button plain" onClick={signOut} aria-label="Sign out" title="Sign out">
+            <SignOutIcon />
+          </button>
         </div>
       </header>
       <div className="layout">

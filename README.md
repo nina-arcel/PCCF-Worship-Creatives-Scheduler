@@ -72,7 +72,8 @@ In Supabase **Authentication → URL Configuration**:
   - `http://localhost:5173/set-password` and
     `http://localhost:5173/reset-password` for local development
 - Set the backend `APP_URL` environment variable to the same production origin.
-  The invitation endpoint appends `/set-password` to it.
+  The invitation endpoint appends `/set-password` to it. There, invited members
+  enter their full name, choose their positions once and set a password.
 
 Supabase's built-in email service is limited to a few messages per hour. Set up
 custom SMTP before inviting the full team to avoid rate limits.

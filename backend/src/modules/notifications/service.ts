@@ -85,7 +85,10 @@ async function checkSetup() {
     if (error) problems.push("The database is missing an update. Run 20261224050000_deadline_notice.sql in Supabase");
   } catch (error) {
     console.error("Email recipients could not be read", error);
-    problems.push("Member emails can't be read. Check SUPABASE_SERVICE_ROLE_KEY");
+    const denied = typeof error === "object" && error !== null && "code" in error && error.code === "42501";
+    problems.push(denied
+      ? "The database doesn't let the server read member emails. Run 20261224060000_notification_access.sql in Supabase"
+      : "Member emails can't be read. Check SUPABASE_SERVICE_ROLE_KEY");
   }
   if (!process.env.APP_URL) problems.push("APP_URL is missing, so emails have no link to the app");
   if (!process.env.CRON_SECRET) problems.push("CRON_SECRET is missing, so the daily missed-deadline email is off");

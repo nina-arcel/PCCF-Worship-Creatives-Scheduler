@@ -1,11 +1,14 @@
 import { FormEvent, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { api } from "./api";
+import { apiError } from "./lib";
+import PositionPicker, { type PositionOption } from "./PositionPicker";
 import { supabase } from "./supabase";
 
-function AuthCard({ children }: { children: ReactNode }) {
+function AuthCard({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
     <main className="sign-in">
-      <section className="sign-in-card">
+      <section className={wide ? "sign-in-card wide" : "sign-in-card"}>
         <div className="brand-mark" aria-hidden="true">P</div>
         <p className="eyebrow">PCCF WORSHIP & CREATIVES</p>
         {children}
@@ -42,12 +45,47 @@ function useAuthSession() {
   return { ready, hasSession };
 }
 
+type Setup = { pending: boolean; full_name: string; position_ids: string[] };
+
+/**
+ * Sets a password. Someone who was invited and has not finished setting up also
+ * enters their name and positions, even if they came through a password reset
+ * because their invitation had expired.
+ */
 export function SetPasswordPage({ recovery = false }: { recovery?: boolean }) {
   const { ready, hasSession } = useAuthSession();
+  const [setup, setSetup] = useState<{ pending: boolean; positions: PositionOption[] } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [loadError, setLoadError] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!hasSession) return;
+    let active = true;
+    setLoadError("");
+    Promise.all([api.get<Setup>("/me/setup"), api.get<PositionOption[]>("/positions")])
+      .then(([{ data }, { data: positions }]) => {
+        if (!active) return;
+        // Start from what the leader entered, so it can be checked and corrected.
+        setFullName(data.full_name);
+        setSelected(data.position_ids);
+        setSetup({ pending: data.pending, positions });
+      })
+      .catch((setupError: unknown) => {
+        if (!active) return;
+        // Resetting a password must work even when this can't be loaded.
+        if (recovery) setSetup({ pending: false, positions: [] });
+        else setLoadError(apiError(setupError));
+      });
+    return () => { active = false; };
+  }, [hasSession, recovery, attempt]);
+
+  const pending = setup?.pending ?? false;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -57,6 +95,17 @@ export function SetPasswordPage({ recovery = false }: { recovery?: boolean }) {
       return;
     }
     setSaving(true);
+    if (setup?.pending) {
+      try {
+        await api.put("/me/setup", { full_name: fullName.trim(), position_ids: selected });
+        // Saved once only. If the password is refused, just that part is left.
+        setSetup({ ...setup, pending: false });
+      } catch (setupError) {
+        setError(apiError(setupError));
+        setSaving(false);
+        return;
+      }
+    }
     const { error: updateError } = await supabase.auth.updateUser({ password });
     setSaving(false);
     if (updateError) {
@@ -66,22 +115,45 @@ export function SetPasswordPage({ recovery = false }: { recovery?: boolean }) {
     window.location.replace("/");
   }
 
-  if (!ready) {
+  if (!ready || (hasSession && !setup && !loadError)) {
     return <main className="loading" role="status">Checking your secure link…</main>;
   }
 
+  if (loadError) {
+    return (
+      <AuthCard>
+        <h1>Set up your account</h1>
+        <p className="error" role="alert">{loadError}</p>
+        <button type="button" className="retry-button" onClick={() => setAttempt((current) => current + 1)}>Try again</button>
+      </AuthCard>
+    );
+  }
+
   return (
-    <AuthCard>
-      <h1>{recovery ? "Reset your password" : "Set your password"}</h1>
-      <p className="muted">{recovery ? "Choose a new password for your account." : "Choose a password to finish joining your team."}</p>
+    <AuthCard wide={pending}>
+      <h1>{pending ? "Set up your account" : recovery ? "Reset your password" : "Set your password"}</h1>
+      <p className="muted">{pending
+        ? "Enter your full name, choose your positions and set a password to finish joining your team."
+        : "Choose a new password for your account."}</p>
       {hasSession ? (
         <form onSubmit={submit}>
+          {pending && (
+            <>
+              <label htmlFor="full-name">Full name</label>
+              <input id="full-name" autoComplete="name" maxLength={120} value={fullName} onChange={(event) => setFullName(event.target.value)} required />
+              <fieldset className="position-fieldset setup-positions">
+                <legend>Your positions</legend>
+                <p className="muted">Check every position you can serve in. Not sure? Leave it blank, and a leader can add it later.</p>
+                <PositionPicker positions={setup?.positions ?? []} selected={selected} onChange={setSelected} />
+              </fieldset>
+            </>
+          )}
           <label htmlFor="new-password">New password</label>
           <input id="new-password" type="password" autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required />
           <label htmlFor="confirm-password">Confirm password</label>
           <input id="confirm-password" type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
           {error && <p className="error" role="alert">{error}</p>}
-          <button type="submit" disabled={saving}>{saving ? "Saving…" : "Save password"}</button>
+          <button type="submit" disabled={saving}>{saving ? "Saving…" : pending ? "Save and continue" : "Save password"}</button>
         </form>
       ) : (
         <div>

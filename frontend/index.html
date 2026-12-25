@@ -4,6 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f8f8f5" />
+    <script>
+      // Applies light or dark before anything is drawn. Keep in step with src/theme.ts.
+      (function () {
+        var theme = null;
+        try { theme = localStorage.getItem("pccf-theme"); } catch (error) {}
+        if (theme !== "light" && theme !== "dark") {
+          theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
     <title>PCCF Worship & Creatives Scheduler</title>
   </head>
   <body>

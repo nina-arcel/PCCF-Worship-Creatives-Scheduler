@@ -3,9 +3,11 @@ import { Router } from "express";
 import { requireLeader } from "../../middleware/authenticate.js";
 import { editableMonth } from "../months/service.js";
 import { handle, httpError } from "../shared/http.js";
+import { inbox } from "./inbox.js";
 import { notifications } from "./service.js";
 
 export const notificationsRouter = Router();
+notificationsRouter.get("/", handle(inbox));
 notificationsRouter.use(requireLeader);
 notificationsRouter.post("/remind", handle(async (req) => {
   const month = await editableMonth(req, req.body?.month_id);

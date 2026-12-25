@@ -45,12 +45,23 @@ export function load<T>(url: string): Promise<T> {
   return request;
 }
 
+const listeners = new Set<() => void>();
+
+/** Calls back after this person changes something. Returns a function to stop. */
+export function onServerChange(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
 const isChange = (method?: string) => (method ?? "get").toLowerCase() !== "get";
 api.interceptors.request.use((config) => {
   if (isChange(config.method)) clearSaved();
   return config;
 });
 api.interceptors.response.use((response) => {
-  if (isChange(response.config.method)) clearSaved();
+  if (isChange(response.config.method)) {
+    clearSaved();
+    listeners.forEach((listener) => listener());
+  }
   return response;
 });

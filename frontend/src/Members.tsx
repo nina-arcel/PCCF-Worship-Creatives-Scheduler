@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { api, load, savedCopy } from "./api";
+import PositionPicker, { groupByMinistry } from "./PositionPicker";
 import { apiError } from "./lib";
 
 type Role = "member" | "leader";
@@ -57,16 +58,6 @@ function memberPositions(member: Member) {
     );
 }
 
-function groupByMinistry<T extends { ministries: { id: string; name: string } | null }>(items: T[]) {
-  return items.reduce<Record<string, { name: string; items: T[] }>>((groups, item) => {
-    const id = item.ministries?.id ?? "unassigned";
-    const name = item.ministries?.name ?? "Other";
-    groups[id] ??= { name, items: [] };
-    groups[id].items.push(item);
-    return groups;
-  }, {});
-}
-
 function MemberForm({
   positions,
   initialMember,
@@ -90,11 +81,6 @@ function MemberForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const ownRoleLocked = Boolean(initialMember && initialMember.id === currentUserId);
-  const ministries = useMemo(() => groupByMinistry(positions), [positions]);
-
-  function togglePosition(positionId: string, checked: boolean) {
-    setSelected((current) => checked ? [...current, positionId] : current.filter((id) => id !== positionId));
-  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -159,23 +145,7 @@ function MemberForm({
       {initialMember && (
         <fieldset className="position-fieldset">
           <legend>Positions</legend>
-          {Object.entries(ministries).map(([ministryId, ministry]) => (
-            <div className="position-group" key={ministryId}>
-              <h3>{ministry.name}</h3>
-              {ministry.items.map((position) => (
-                <div className="position-choice" key={position.id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(position.id)}
-                      onChange={(event) => togglePosition(position.id, event.target.checked)}
-                    />
-                    {position.name}
-                  </label>
-                </div>
-              ))}
-            </div>
-          ))}
+          <PositionPicker positions={positions} selected={selected} onChange={setSelected} />
         </fieldset>
       )}
       {error && <p className="error" role="alert">{error}</p>}

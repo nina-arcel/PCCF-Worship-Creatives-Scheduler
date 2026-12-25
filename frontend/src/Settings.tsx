@@ -27,7 +27,7 @@ function PositionLine({ position, onChanged }: { position: Position; onChanged: 
       <form className="inline-form" onSubmit={(event) => { event.preventDefault(); change(() => api.put(`/positions/${position.id}`, { name })); }}>
         <input aria-label={`Name of ${position.name}`} value={name} required maxLength={120} onChange={(event) => setName(event.target.value)} />
         {name !== position.name && <button type="submit" disabled={busy}>Save</button>}
-        {!position.role_tag && (
+        {position.role_tag ? <span className="required-position">Required</span> : (
           <ConfirmButton disabled={busy} question={`Delete ${position.name}?`} onConfirm={() => change(() => api.delete(`/positions/${position.id}`))}>Delete</ConfirmButton>
         )}
       </form>
@@ -110,6 +110,9 @@ export default function Settings() {
       {ministries.data?.map((ministry) => (
         <section className="panel" key={ministry.id}>
           <h2>{ministry.name} positions</h2>
+          {positions.data?.some((position) => position.ministry_id === ministry.id && position.role_tag) && (
+            <p className="muted">Required positions are used by the assignment rules or schedule copying. You can rename them, but not delete them.</p>
+          )}
           <ul className="plain-list">
             {positions.data?.filter((position) => position.ministry_id === ministry.id).map((position) => (
               <PositionLine key={`${position.id}-${position.name}`} position={position} onChanged={positions.reload} />

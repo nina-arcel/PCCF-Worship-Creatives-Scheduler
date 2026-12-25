@@ -1,5 +1,6 @@
 import express, { type ErrorRequestHandler } from "express";
 import { authenticate } from "./middleware/authenticate.js";
+import { accountRouter } from "./modules/account/routes.js";
 import { assignmentsRouter, requestsRouter } from "./modules/assignments/routes.js";
 import { availabilityRouter } from "./modules/availability/routes.js";
 import { eventsRouter } from "./modules/events/routes.js";
@@ -18,7 +19,7 @@ app.use(express.json({ limit: "1mb" }));
 app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
 app.use("/api/cron", cronRouter);
 app.use("/api", authenticate);
-app.get("/api/me", (req, res) => res.json(req.user));
+app.use("/api/me", accountRouter);
 app.use("/api/members", membersRouter);
 app.use("/api/positions", positionsRouter);
 app.use("/api/member-positions", memberPositionsRouter);
