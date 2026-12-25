@@ -252,6 +252,9 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .role-line + .role-line { border-top: 1px solid var(--line-soft); }
 .panel .role-line:last-child { margin-bottom: 8px; }
 .status { padding: 3px 8px; border-radius: 999px; background: var(--neutral-soft); color: var(--text-soft); font-size: 12px; font-weight: 650; white-space: nowrap; }
+.status.available { background: var(--good-soft); color: var(--accent); }
+.status.not_available { background: var(--danger-soft); color: var(--danger); }
+.answer-note { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 .status.confirmed { background: var(--good-soft); color: var(--accent); }
 .status.late { margin-left: 8px; background: var(--warn-soft); color: var(--warn); }
 .status.needs_replacement { background: var(--danger-soft); color: var(--danger); }

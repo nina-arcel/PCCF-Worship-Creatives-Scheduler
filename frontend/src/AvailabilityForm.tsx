@@ -28,8 +28,8 @@ const answerOptions: { value: "available" | "not_available"; label: string }[] =
 ];
 
 /** A month's availability answers, for the member or for a leader on their behalf. */
-export default function AvailabilityForm({ month, data, saveUrl, onSaved }: {
-  month: Month; data: AvailabilityData; saveUrl: string; onSaved: () => void;
+export default function AvailabilityForm({ month, data, saveUrl, onSaved, onCancel }: {
+  month: Month; data: AvailabilityData; saveUrl: string; onSaved: () => void; onCancel?: () => void;
 }) {
   const [answers, setAnswers] = useState<Record<string, { status: Status; note: string }>>(() =>
     Object.fromEntries(data.answers.map(({ service_id: id, status, note }) => [id, { status, note: note ?? "" }])));
@@ -124,6 +124,7 @@ export default function AvailabilityForm({ month, data, saveUrl, onSaved }: {
         <Messages error={error} success={success} />
         <div className="row">
           <button type="submit" disabled={busy}>{busy ? "Saving…" : "Save availability"}</button>
+          {onCancel && <button type="button" className="text-button" disabled={busy} onClick={onCancel}>Cancel</button>}
           <span className="muted">{unanswered ? `${unanswered} date${unanswered === 1 ? "" : "s"} with no response` : "All dates answered"}</span>
         </div>
       </div>
