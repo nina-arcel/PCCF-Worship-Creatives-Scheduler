@@ -2,6 +2,7 @@ import { FormEvent, useRef, useState } from "react";
 import { api } from "./api";
 import { Avatar, avatars } from "./avatars";
 import { useAction } from "./lib";
+import PasswordInput from "./PasswordInput";
 import { supabase } from "./supabase";
 import { Messages } from "./ui";
 
@@ -84,12 +85,9 @@ function PasswordForm({ email }: { email: string }) {
     <form onSubmit={(event) => void submit(event)}>
       <h3>Change password</h3>
       <input type="email" autoComplete="username" value={email} readOnly hidden />
-      <label htmlFor="current-password">Current password</label>
-      <input id="current-password" type="password" autoComplete="current-password" required value={current} onChange={(event) => setCurrent(event.target.value)} />
-      <label htmlFor="new-password">New password</label>
-      <input id="new-password" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} />
-      <label htmlFor="repeat-password">Confirm new password</label>
-      <input id="repeat-password" type="password" autoComplete="new-password" minLength={8} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+      <PasswordInput label="Current password" id="current-password" autoComplete="current-password" required value={current} onChange={(event) => setCurrent(event.target.value)} />
+      <PasswordInput label="New password" id="new-password" autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} />
+      <PasswordInput label="Confirm new password" id="repeat-password" autoComplete="new-password" minLength={8} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
       <Messages error={error} success={saved ? "Your password was changed." : ""} />
       <button type="submit" disabled={busy}>{busy ? "Saving…" : "Change password"}</button>
       <a className="auth-link" href="/forgot-password">Forgot your current password?</a>

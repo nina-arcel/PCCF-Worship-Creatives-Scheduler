@@ -9,6 +9,7 @@ import MonthCalendar from "./MonthCalendar";
 import MyAvailability from "./MyAvailability";
 import MySchedule from "./MySchedule";
 import NotificationBell from "./NotificationBell";
+import PasswordInput from "./PasswordInput";
 import ProfileMenu from "./ProfileMenu";
 import ScheduleBuilder from "./ScheduleBuilder";
 import Settings from "./Settings";
@@ -121,8 +122,7 @@ export default function App() {
           <form onSubmit={signIn}>
             <label htmlFor="email">Email</label>
             <input id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-            <label htmlFor="password">Password</label>
-            <input id="password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+            <PasswordInput label="Password" id="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
             {error && <p className="error" role="alert">{error}</p>}
             <button type="submit" disabled={!isSupabaseConfigured}>Sign in</button>
             <a className="auth-link" href="/forgot-password">Forgot password?</a>

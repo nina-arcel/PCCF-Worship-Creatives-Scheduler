@@ -73,6 +73,11 @@ button[type="submit"]:disabled { cursor: not-allowed; opacity: .55; }
 .profile form { margin-top: 16px; }
 .profile form + form { padding-top: 22px; border-top: 1px solid var(--line); }
 .profile .person { margin: 0; overflow-wrap: anywhere; }
+.password-input { position: relative; }
+.password-input input { padding-right: 50px; }
+.password-input input::-ms-reveal { display: none; }
+.password-input button { position: absolute; top: 0; right: 0; bottom: 0; display: grid; width: 46px; padding: 0; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--muted); }
+.password-input button:hover { color: var(--accent); }
 .avatar-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin: 8px 0 0; padding: 0; border: 0; }
 .avatar-choices legend { margin-bottom: 8px; padding: 0; font-size: 13px; font-weight: 650; }
 .avatar-choices button { display: grid; gap: 6px; padding: 10px 4px; justify-items: center; border: 2px solid transparent; border-radius: 12px; background: transparent; color: var(--text-soft); font-size: 12px; }

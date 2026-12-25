@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 import { api } from "./api";
 import { apiError } from "./lib";
 import PositionPicker, { type PositionOption } from "./PositionPicker";
-import { supabase } from "./supabase";
+import PasswordInput from "./PasswordInput";
+import { linkToken, supabase } from "./supabase";
 
 function AuthCard({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
@@ -19,20 +20,30 @@ function AuthCard({ children, wide = false }: { children: ReactNode; wide?: bool
   );
 }
 
-function useAuthSession() {
+// Remembers in this tab whose link was opened, so reloading the page still works.
+const LINK_KEY = "pccf-link";
+
+/**
+ * The sign-in from an emailed link. Already being signed in is not enough to set
+ * a password: that would skip asking for the current one, and an expired link
+ * meant for someone else would change this person's password.
+ */
+function useLinkSession() {
   const [ready, setReady] = useState(false);
   const [hasSession, setHasSession] = useState(false);
-  // The sign-in from the emailed link. The browser's saved copy can disappear or
+  // The browser's saved copy can disappear or
   // be replaced from another tab while this page is open.
   const linkSession = useRef<Session | null>(null);
 
   useEffect(() => {
     let active = true;
     const remember = (session: Session | null) => {
-      if (session && (!linkSession.current || linkSession.current.user.id === session.user.id)) {
-        linkSession.current = session;
+      if (session && !linkSession.current && linkToken === session.access_token) {
+        sessionStorage.setItem(LINK_KEY, session.user.id);
       }
-      setHasSession(Boolean(session));
+      const owner = linkSession.current?.user.id ?? sessionStorage.getItem(LINK_KEY);
+      if (session && session.user.id === owner) linkSession.current = session;
+      setHasSession(Boolean(session && linkSession.current));
       setReady(true);
     };
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -72,7 +83,7 @@ type Setup = { pending: boolean; full_name: string; position_ids: string[] };
  * because their invitation had expired.
  */
 export function SetPasswordPage({ recovery = false }: { recovery?: boolean }) {
-  const { ready, hasSession, restore } = useAuthSession();
+  const { ready, hasSession, restore } = useLinkSession();
   const [expired, setExpired] = useState(false);
   const [setup, setSetup] = useState<{ pending: boolean; positions: PositionOption[] } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -141,6 +152,7 @@ export function SetPasswordPage({ recovery = false }: { recovery?: boolean }) {
       else setError(updateError.message);
       return;
     }
+    sessionStorage.removeItem(LINK_KEY);
     window.location.replace("/");
   }
 
@@ -179,10 +191,8 @@ export function SetPasswordPage({ recovery = false }: { recovery?: boolean }) {
               </fieldset>
             </>
           )}
-          <label htmlFor="new-password">New password</label>
-          <input id="new-password" type="password" autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required />
-          <label htmlFor="confirm-password">Confirm password</label>
-          <input id="confirm-password" type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
+          <PasswordInput label="New password" id="new-password" autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required />
+          <PasswordInput label="Confirm password" id="confirm-password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
           {error && <p className="error" role="alert">{error}</p>}
           <button type="submit" disabled={saving}>{saving ? "Saving…" : pending ? "Save and continue" : "Save password"}</button>
         </form>
@@ -190,7 +200,7 @@ export function SetPasswordPage({ recovery = false }: { recovery?: boolean }) {
         <div>
           <p className="notice">This link is invalid or has expired. Request a fresh email link to continue.</p>
           <a className="auth-link" href="/forgot-password">Request a password link</a>
-          <a className="auth-link" href="/">Return to sign in</a>
+          <a className="auth-link" href="/">Return to the app</a>
         </div>
       )}
     </AuthCard>
@@ -202,6 +212,16 @@ export function ForgotPasswordPage() {
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+
+  // Opened from the profile, the person is signed in and their email is known.
+  useEffect(() => {
+    void supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!session) return;
+      setSignedIn(true);
+      setEmail((typed) => typed || (session.user.email ?? ""));
+    });
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -212,7 +232,9 @@ export function ForgotPasswordPage() {
     });
     setSending(false);
     if (resetError) {
-      setError(resetError.message);
+      setError(resetError.code === "over_email_send_rate_limit"
+        ? "Too many emails were sent recently, so this one was not sent. Try again in an hour."
+        : resetError.message);
       return;
     }
     setSent(true);
@@ -223,7 +245,7 @@ export function ForgotPasswordPage() {
       <h1>Forgot password?</h1>
       <p className="muted">We’ll email you a secure link to choose a new password.</p>
       {sent ? (
-        <p className="success-message" role="status">If an account exists for {email}, a password reset link is on its way.</p>
+        <p className="success-message" role="status">If an account exists for {email}, a password reset link is on its way. Open the newest email, and check your spam folder if you don’t see it.</p>
       ) : (
         <form onSubmit={submit}>
           <label htmlFor="recovery-email">Email</label>
@@ -232,7 +254,7 @@ export function ForgotPasswordPage() {
           <button type="submit" disabled={sending}>{sending ? "Sending…" : "Send reset link"}</button>
         </form>
       )}
-      <a className="auth-link" href="/">Return to sign in</a>
+      <a className="auth-link" href="/">{signedIn ? "Back to the app" : "Return to sign in"}</a>
     </AuthCard>
   );
 }
